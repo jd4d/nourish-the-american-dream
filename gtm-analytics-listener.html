@@ -1,0 +1,67 @@
+<!--
+  NAD – Interaction Listener
+  Paste this whole block into a GTM **Custom HTML** tag, fired on **All Pages**.
+
+  What it does: watches for the meaningful clicks across the toolkit, home,
+  and local-orgs pages and pushes a clean `nad_interaction` event into the
+  dataLayer with three values GA4 can read:
+    nad_action  → becomes the GA4 event name   (e.g. toolkit_download_image)
+    nad_label   → which asset / button text     (e.g. "Social Image 3")
+    nad_area    → the page path                  (e.g. /partners-toolkit)
+
+  To add a new tracked click later: copy one line, swap the selector + name.
+-->
+<script>
+(function () {
+  window.dataLayer = window.dataLayer || [];
+
+  function push(action, label) {
+    window.dataLayer.push({
+      event: 'nad_interaction',
+      nad_action: action,
+      nad_label: (label && String(label).trim()) || '(none)',
+      nad_area: location.pathname || '/'
+    });
+  }
+
+  // Find the toolkit card a clicked button belongs to, and read its title.
+  function cardTitle(el) {
+    var card = el.closest && el.closest('.ptoolkit-card');
+    if (!card) return '(unknown)';
+    var t = card.querySelector('.ptoolkit-card-title');
+    if (t && t.textContent.trim()) return t.textContent.trim();
+    var m = card.querySelector('.ptoolkit-card-meta');
+    return (m && m.textContent.trim()) || '(unknown)';
+  }
+
+  // Capture phase (true) so we still log even if another handler stops the event.
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var el;
+
+    /* ---------------- Partners Toolkit ---------------- */
+    if ((el = t.closest('[data-action="download-image"]')))  return push('toolkit_download_image', cardTitle(el));
+    if ((el = t.closest('[data-action="copy-image-url"]')))  return push('toolkit_copy_image_url', cardTitle(el));
+    if ((el = t.closest('[data-action="copy-caption"]')))    return push('toolkit_copy_caption',   cardTitle(el));
+    if ((el = t.closest('[data-action="preview-caption"]'))) return push('toolkit_preview_caption', cardTitle(el));
+    if ((el = t.closest('[data-copy]')))                     return push('toolkit_copy_color',     cardTitle(el));
+    if ((el = t.closest('a[href*="canva.com"]')))            return push('toolkit_open_canva',     cardTitle(el));
+    if ((el = t.closest('.ptoolkit-card-font a[target="_blank"]'))) return push('toolkit_open_font', cardTitle(el));
+    if ((el = t.closest('.ptoolkit-download-line a, a.link-red')))  return push('toolkit_download_all', 'entire toolkit');
+    if ((el = t.closest('.ptoolkit-hero-jump')))             return push('toolkit_jump_to', '');
+
+    /* ---------------- Home ---------------- */
+    if ((el = t.closest('.hh-cta')))             return push('home_donate_click',          el.textContent);
+    if ((el = t.closest('.psa-play, .psa-d-play'))) return push('home_psa_play',           '');
+    if ((el = t.closest('.partners-line-link'))) return push('home_partner_callout_click', '');
+    if ((el = t.closest('.lo-cta')))             return push('home_localorgs_cta_click',   el.textContent);
+
+    /* ---------------- Local Orgs page ---------------- */
+    if ((el = t.closest('.natorg-cta')))         return push('localorgs_national_visit', '');
+
+    /* ---------------- Any other Sign Up / CTA button ---------------- */
+    if ((el = t.closest('.cta')))                return push('cta_click', el.textContent);
+  }, true);
+})();
+</script>

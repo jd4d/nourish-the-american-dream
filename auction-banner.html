@@ -1,0 +1,58 @@
+<!-- =============================================================
+     AUCTION BANNER — show/hide + dismiss
+     Paste into: Site Settings -> Custom Code -> HEAD Code
+     (a separate block from header-scroll-fix).
+
+     The red banner markup lives in the Header component. This block
+     only controls WHEN it shows and the × dismiss. It's in custom code
+     (not the Designer stylesheet) so "Clean up styles" never prunes the
+     runtime-toggled .auction-on / .auction-banner classes.
+
+     >>> To turn the banner on/off site-wide, flip AUCTION_BANNER_ON
+         below, then republish. <<<
+============================================================= -->
+<style>
+  /* Hidden until turned on (html.auction-on) and not dismissed */
+  .auction-banner                 { display: none; }
+  html.auction-on .auction-banner { display: block; }
+
+  .auction-banner-close       { opacity: .85; }
+  .auction-banner-close:hover  { opacity: 1; }
+  .auction-banner-link:hover   { text-decoration: underline; }
+
+  @media screen and (max-width: 767px) {
+    .auction-banner      { padding-left: 40px; padding-right: 40px; }
+    .auction-banner-link { font-size: 13px; }
+  }
+</style>
+
+<script>
+  (function () {
+    // ===================================================================
+    //  Set to true to show the red auction banner on every page,
+    //  false to hide it. (The × hides it for that visitor only.)
+    //  Republish after changing.
+    var AUCTION_BANNER_ON = true;
+    // ===================================================================
+
+    try {
+      var dismissed = localStorage.getItem('ntadAuctionBannerDismissed') === '1';
+      if (AUCTION_BANNER_ON && !dismissed) {
+        document.documentElement.classList.add('auction-on');
+      }
+    } catch (e) {}
+
+    document.addEventListener('DOMContentLoaded', function () {
+      var x = document.querySelector('.auction-banner-close');
+      if (!x) return;
+      function hide() {
+        document.documentElement.classList.remove('auction-on');
+        try { localStorage.setItem('ntadAuctionBannerDismissed', '1'); } catch (e) {}
+      }
+      x.addEventListener('click', hide);
+      x.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hide(); }
+      });
+    });
+  })();
+</script>

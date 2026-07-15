@@ -1,0 +1,39 @@
+# Nourish the American Dream
+
+> Nourish the American Dream is a nationwide, multi-year movement from the Albertsons Companies Foundation's Nourishing Neighbors program, launching around July 1, 2026 — 250 years after the Declaration of Independence — to help end childhood hunger in America. Hundreds of participating organizations across all 50 states have joined the campaign, with a flagship online auction running July 1–7 and year-round fundraising activations alongside it.
+
+The campaign's core idea is editorial: the American Dream starts with a full plate. A "Declaration"-themed launch week in July rallies retail, foundation, and nonprofit partners around a shared $5 million target, with proceeds going directly to local food programs. Outside of the launch week, partners run ongoing fundraisers, retail round-up programs at Albertsons-family stores, gift-card donation drives, and sponsored gives that flow money into community pantries, school-meal programs, and summer-feeding sites in every region.
+
+## Main pages
+
+- [Home](https://nourishtheamericandream.org/): Movement landing page. Editorial hero with the campaign tagline, the official 60-second PSA video, a marquee of participating national partner logos, an inline callout to the Partners Toolkit, and a deeper section pointing donors to the Local Orgs map.
+- [Local Orgs map](https://nourishtheamericandream.org/local-orgs): Interactive Mapbox map of all participating local organizations across the country. Filter by state or search by name to find a food bank, pantry, or meal program near you; each pin links to the org's own site so donors can give directly to their community. A separate strip lists the campaign's national partners (Feeding America, No Kid Hungry, Hunger Free America, Move For Hunger, PFAHA, WhyHunger, FRAC, Gift Card Bank, and others) for donors who want to give nationally.
+- [Our Team](https://nourishtheamericandream.org/team): Contact directory for the 12 Albertsons Companies divisions nationwide, plus Foundation HQ. Each card lists the division's banner brands, the regions it serves, and the local lead for press, partnership, and program inquiries.
+
+## For partners
+
+- [Partners — join the movement](https://nourishtheamericandream.org/partners): Recruitment page for organizations interested in becoming a campaign partner. Explains the editorial framing, the July 1–7 activation window, the $5M launch-week target, why participation matters, the ways partners can activate, and includes a Microsoft Forms sign-up.
+- [Partners Toolkit](https://nourishtheamericandream.org/partners-toolkit): CMS-driven asset library for signed partners. Brand kit (color palette + Libre Caslon Text type specimen), 6 ready-to-post social images, 4 launch-arc captions (week-before / launch day / midway / final push), 3 launch-week email templates, website copy blocks, key messages, and 4 Canva templates (email banners, flyer, logo lockup, website banner). Everything is downloadable or one-click copy-to-clipboard.
+
+## Campaign context
+
+- **Theme & dates** — "Nourish the American Dream." Launch week runs July 1–7, 2026, anchored on July 4. Campaign runs year-round outside the launch window.
+- **Launch-week target** — $5 million raised during July 1–7.
+- **Flagship auction (July 1–7)** — A nationwide online auction during launch week with items donated by partners and corporate sponsors. Proceeds go directly to participating local organizations.
+- **Year-round fundraising** — Partner-led fundraisers, Albertsons-family retail round-up programs at checkout, sponsored gives, and gift-card donation drives keep money flowing to local programs every month of the year.
+- **Participating organizations** — Hundreds of partners participate, mixing ~11 national hunger-relief nonprofits with ~135 local food banks, pantries, soup kitchens, school-meal programs, and summer-feeding sites across all 50 states and DC. The interactive map is the easiest way to find one near you.
+
+## About the foundation
+
+- [Nourishing Neighbors](https://www.nourishingneighbors.com/): The Albertsons Companies Foundation program that produces Nourish the American Dream.
+- [Albertsons Companies Foundation](https://www.albertsonscompaniesfoundation.org/): The parent foundation, which funds community giving across hunger relief, education, youth development, and disaster response.
+
+## Contact
+
+- **Press / media** — albertsonsfoundation@praytellagency.com (Praytell Agency)
+- **General campaign inquiries** — info@albertsonscompaniesfoundation.org
+
+## Optional
+
+- [Privacy Policy](https://www.nourishingneighbors.com/privacy)
+- [Terms of Service](https://www.nourishingneighbors.com/terms)

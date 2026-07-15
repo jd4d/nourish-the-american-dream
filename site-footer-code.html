@@ -1,0 +1,540 @@
+<!-- =============================================================
+     SITE-WIDE FOOTER CODE  — SOURCE OF TRUTH
+     Paste into: Webflow → Site Settings → Custom Code → Footer Code
+     (Before </body> tag, applies to every page.)
+
+     This is the canonical copy of the site-wide Footer Code. It was
+     previously only living on the live Webflow site and not mirrored
+     to the repo. Edit HERE first, then paste the whole block back into
+     Webflow and publish.
+
+     Contents, in order:
+       1. Google Tag Manager (noscript)
+       2. Header "fancy functionality" — solid/hidden scroll states,
+          mobile drawer open/close, hamburger morph (CSS + JS)
+       3. Header dropdown JS + dynamic CTA per page
+          (Donate dropdown on public pages / Sign up on partner pages)
+       4. Footer confetti logo-bar marquee (CSS + JS)
+       5. 2027 signup modal (CSS + JS) — opens the .signup-modal that
+          lives in the Footer component; intercepts every legacy
+          MS Forms "Sign up" link site-wide
+       6. Partner quote carousel (CSS + JS) — drives any .quotecar-mount
+          rendered by the Quote Carousel component
+
+     NOTE: header-scroll-fix.html holds a subset of section 2's CSS
+     (.is-solid / .is-hidden). This file supersedes it.
+============================================================= -->
+
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-NLZSHPQM"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+<!-- For the Header fancy functionality -->
+<style>
+  body.is-drawer-open {
+    overflow: hidden;
+  }
+  body.is-drawer-open .header-backdrop {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  body.is-drawer-open .header-drawer {
+    transform: translateX(0) !important;
+  }
+  body.is-drawer-open .site-header {
+    background-color: var(--_colors---black) !important;
+  }
+  body.is-drawer-open .hamburger-line.line-top {
+    top: 21px !important;
+    transform: rotate(45deg) !important;
+  }
+  body.is-drawer-open .hamburger-line.line-mid {
+    opacity: 0 !important;
+  }
+  body.is-drawer-open .hamburger-line.line-bot {
+    top: 21px !important;
+    transform: rotate(-45deg) !important;
+  }
+  /* Solidify to black once scrolled past the threshold (80px) */
+  .site-header.is-solid {
+    background-color: var(--_colors---black, #000);
+  }
+
+  /* Slide up out of view when scrolling down */
+  .site-header.is-hidden {
+    transform: translateY(-100%);
+  }
+
+  /* Header CTA swap: Donate dropdown (public pages) vs Sign up button (partner pages).
+     Desktop only — the mobile drawer keeps a single .cta that the JS relabels.
+     Default below is the public/Donate case (the common one) so public pages have
+     zero flash; partner pages get the .is-partner-page class from the JS and swap. */
+  .header-nav-desktop > .cta.cta-header { display: none; }
+  .header-nav-desktop > .header-donate { display: flex; }
+  html.is-partner-page .header-nav-desktop > .header-donate { display: none; }
+  html.is-partner-page .header-nav-desktop > .cta.cta-header { display: inline-block; }
+</style>
+<script>
+  (function () {
+    'use strict';
+    function ready(fn) {
+      if (document.readyState !== 'loading') fn();
+      else document.addEventListener('DOMContentLoaded', fn);
+    }
+    ready(function () {
+      var header = document.querySelector('.site-header');
+      var hamburger = document.querySelector('.header-hamburger');
+      var backdrop = document.querySelector('.header-backdrop');
+      var drawer = document.querySelector('.header-drawer');
+      var lineTop = document.querySelector('.hamburger-line.line-top');
+      var lineMid = document.querySelector('.hamburger-line.line-mid');
+      var lineBot = document.querySelector('.hamburger-line.line-bot');
+      if (!header) return;
+
+      var lastY = window.scrollY;
+      var ticking = false;
+      var THRESHOLD = 80;
+      var isOpen = false;
+
+      function onScroll() {
+        var y = window.scrollY;
+        if (y > THRESHOLD) header.classList.add('is-solid');
+        else header.classList.remove('is-solid');
+        if (!isOpen) {
+          if (y > THRESHOLD && y > lastY + 2) header.classList.add('is-hidden');
+          else if (y < lastY - 2 || y <= THRESHOLD) header.classList.remove('is-hidden');
+        }
+        lastY = y;
+        ticking = false;
+      }
+      window.addEventListener(
+        'scroll',
+        function () {
+          if (!ticking) {
+            window.requestAnimationFrame(onScroll);
+            ticking = true;
+          }
+        },
+        { passive: true },
+      );
+
+      function openDrawer() {
+        isOpen = true;
+        document.body.style.overflow = 'hidden';
+        if (drawer) drawer.style.transform = 'translateX(0)';
+        if (backdrop) {
+          backdrop.style.opacity = '1';
+          backdrop.style.pointerEvents = 'auto';
+        }
+        if (header) {
+          header.style.backgroundColor = 'var(--_colors---black)';
+          header.classList.remove('is-hidden');
+        }
+        if (lineTop) {
+          lineTop.style.top = '21px';
+          lineTop.style.transform = 'rotate(45deg)';
+        }
+        if (lineMid) lineMid.style.opacity = '0';
+        if (lineBot) {
+          lineBot.style.top = '21px';
+          lineBot.style.transform = 'rotate(-45deg)';
+        }
+        if (hamburger) {
+          hamburger.setAttribute('aria-label', 'Close menu');
+          hamburger.setAttribute('aria-expanded', 'true');
+        }
+      }
+      function closeDrawer() {
+        isOpen = false;
+        document.body.style.overflow = '';
+        if (drawer) drawer.style.transform = '';
+        if (backdrop) {
+          backdrop.style.opacity = '';
+          backdrop.style.pointerEvents = '';
+        }
+        if (header) header.style.backgroundColor = '';
+        if (lineTop) {
+          lineTop.style.top = '';
+          lineTop.style.transform = '';
+        }
+        if (lineMid) lineMid.style.opacity = '';
+        if (lineBot) {
+          lineBot.style.top = '';
+          lineBot.style.transform = '';
+        }
+        if (hamburger) {
+          hamburger.setAttribute('aria-label', 'Open menu');
+          hamburger.setAttribute('aria-expanded', 'false');
+        }
+      }
+      function toggleDrawer() {
+        if (isOpen) closeDrawer();
+        else openDrawer();
+      }
+
+      if (hamburger) {
+        hamburger.addEventListener('pointerup', toggleDrawer);
+        hamburger.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleDrawer();
+          }
+        });
+      }
+      if (backdrop) backdrop.addEventListener('pointerup', closeDrawer);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && isOpen) closeDrawer();
+      });
+      if (drawer) {
+        var drawerLinks = drawer.querySelectorAll('a');
+        for (var i = 0; i < drawerLinks.length; i++) {
+          drawerLinks[i].addEventListener('pointerup', closeDrawer);
+        }
+      }
+    });
+  })();
+</script>
+
+
+<!-- For the Header's Dropdown -->
+<script>
+(function() {
+  'use strict';
+  function ready(fn) {
+    if (document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  ready(function() {
+    // --- Header dropdown ---
+    document.querySelectorAll('.header-dropdown').forEach(function(dd) {
+      var closeTimer = null;
+      var menu = dd.querySelector('.header-dropdown-menu');
+      var toggle = dd.querySelector('.header-dropdown-toggle');
+      function cancelClose() {
+        if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+      }
+      function open() {
+        cancelClose();
+        if (menu) {
+          menu.style.opacity = '1';
+          menu.style.visibility = 'visible';
+          menu.style.transform = 'translateY(0)';
+          menu.style.pointerEvents = 'auto';
+        }
+        if (toggle) toggle.setAttribute('aria-expanded', 'true');
+      }
+      function close() {
+        if (menu) {
+          menu.style.opacity = '';
+          menu.style.visibility = '';
+          menu.style.transform = '';
+          menu.style.pointerEvents = '';
+        }
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+      }
+      function scheduleClose() {
+        cancelClose();
+        closeTimer = setTimeout(close, 150);
+      }
+      dd.addEventListener('mouseenter', open);
+      dd.addEventListener('mouseleave', scheduleClose);
+      if (menu) {
+        menu.addEventListener('mouseenter', cancelClose);
+        menu.addEventListener('mouseleave', scheduleClose);
+      }
+      if (toggle) {
+        toggle.addEventListener('pointerup', function(e) {
+          e.preventDefault();
+          var isOpen = menu && menu.style.opacity === '1';
+          if (isOpen) close();
+          else open();
+        });
+      }
+    });
+
+    // --- Dynamic CTA per page ---
+    // Partner pages keep the "Sign up" button (-> MS Forms). Every other page shows
+    // the "Donate" dropdown on desktop and a single "Donate" button in the mobile drawer.
+    // The desktop show/hide is handled in CSS via the html .is-partner-page class set below.
+    // NOTE: the live toolkit slug is /partner-toolkit (singular); match both spellings.
+    var path = window.location.pathname.replace(/\/$/, '') || '/';
+    var isPartnerPage =
+      path === '/partners' || path.indexOf('/partners/') === 0 ||
+      path === '/partner-toolkit' || path.indexOf('/partner-toolkit/') === 0 ||
+      path === '/partners-toolkit' || path.indexOf('/partners-toolkit/') === 0;
+    document.documentElement.classList.add(isPartnerPage ? 'is-partner-page' : 'is-public-page');
+    // Mobile drawer keeps one CTA: relabel it to Donate (national) on public pages.
+    if (!isPartnerPage) {
+      document.querySelectorAll('.header-drawer .cta').forEach(function(cta) {
+        cta.textContent = 'Donate';
+        cta.setAttribute('href', 'https://www.paypal.com/donate/?hosted_button_id=X24U5X5TUVPR4');
+      });
+    }
+  });
+})();
+</script>
+
+
+<!-- Fancy scrolling for the bottom confetti icons -->
+<style>
+  .footer-logobar .flb-img { max-width: none; }
+  /* Center a single copy by default */
+  .footer-logobar { display: flex; justify-content: center; overflow: hidden; }
+  .footer-logobar .flb-img { display: none; }
+  .footer-logobar .flb-track .flb-img:first-child { display: block; }
+
+  /* Marquee mode: only when the banner is wider than the screen */
+  .footer-logobar.is-marquee { justify-content: flex-start; }
+  .footer-logobar.is-marquee .flb-img { display: block; }
+  .footer-logobar.is-marquee .flb-track {
+    animation: flb-scroll 45s linear infinite;
+    will-change: transform;
+  }
+  .footer-logobar.is-marquee:hover .flb-track { animation-play-state: paused; }
+
+  @keyframes flb-scroll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-25%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .footer-logobar.is-marquee .flb-track { animation: none; }
+    .footer-logobar.is-marquee { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  }
+</style>
+<script>
+(function(){
+  function sync(){
+    document.querySelectorAll('.footer-logobar').forEach(function(bar){
+      var img = bar.querySelector('.flb-img');
+      if(!img) return;
+      var oneCopy = img.getBoundingClientRect().width;
+      if(oneCopy > bar.clientWidth + 1){ bar.classList.add('is-marquee'); }
+      else { bar.classList.remove('is-marquee'); }
+    });
+  }
+  function ready(fn){ if(document.readyState!=='loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
+  ready(function(){
+    sync();
+    document.querySelectorAll('.footer-logobar .flb-img').forEach(function(img){
+      if(!img.complete) img.addEventListener('load', sync);
+    });
+    var t; window.addEventListener('resize', function(){ clearTimeout(t); t = setTimeout(sync, 150); }, { passive: true });
+  });
+})();
+</script>
+
+
+<!-- 2027 signup modal — the modal markup + form live in the Footer component
+     (so it exists on every page). This block opens/closes it and intercepts
+     every legacy "Sign up" link that still points at the retired MS Forms URL. -->
+<style>
+  .signup-form-input:focus {
+    border-color: rgba(0, 0, 0, 0.45);
+    outline: none;
+  }
+  body.is-signup-open {
+    overflow: hidden;
+  }
+</style>
+<script>
+(function() {
+  'use strict';
+  function ready(fn) {
+    if (document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  ready(function() {
+    var modal = document.querySelector('.signup-modal');
+    if (!modal) return;
+
+    function openModal() {
+      modal.style.display = 'flex';
+      document.body.classList.add('is-signup-open');
+      var first = modal.querySelector('input:not([type="submit"])');
+      if (first) setTimeout(function() { first.focus(); }, 60);
+    }
+    function closeModal() {
+      modal.style.display = '';
+      document.body.classList.remove('is-signup-open');
+    }
+
+    document.addEventListener('click', function(e) {
+      // Any surviving MS Forms sign-up link, or an explicit modal trigger,
+      // opens the 2027 interest form instead.
+      var trigger = e.target.closest('a[href*="forms.office.com"], [data-action="open-signup-modal"]');
+      if (trigger) {
+        e.preventDefault();
+        openModal();
+        return;
+      }
+      if (e.target.closest('.signup-modal-close')) {
+        e.preventDefault();
+        closeModal();
+        return;
+      }
+      if (e.target.classList && e.target.classList.contains('signup-modal-backdrop')) {
+        closeModal();
+      }
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+    });
+  });
+})();
+</script>
+
+
+<!-- Partner quote carousel — structure (section, title, quote items) lives in
+     the Quote Carousel component; this block injects the arrows + dots and
+     runs the fade rotation for every .quotecar-mount on the page. -->
+<style>
+  .quotecar-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    margin-top: 48px;
+  }
+  .quotecar-arrow {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: transparent;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .quotecar-arrow:hover {
+    border-color: #fff;
+    transform: translateY(-1px);
+  }
+  .quotecar-dots {
+    display: flex;
+    gap: 10px;
+  }
+  .quotecar-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.25);
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+  .quotecar-dot.is-active {
+    background: #f20c0c;
+  }
+  /* Once JS is ready, quotes stack on top of each other and cross-fade.
+     Without JS (and in the Designer canvas) they simply stack vertically. */
+  .quotecar-mount.is-ready {
+    position: relative;
+  }
+  .quotecar-mount.is-ready .quotecar-item {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.45s ease;
+  }
+  .quotecar-mount.is-ready .quotecar-item.is-active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+</style>
+<script>
+(function() {
+  'use strict';
+  var AUTO_MS = 9000;
+  function ready(fn) {
+    if (document.readyState !== 'loading') fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+  function chevron(dir) {
+    var points = dir === 'left' ? '15 18 9 12 15 6' : '9 18 15 12 9 6';
+    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="' + points + '"></polyline></svg>';
+  }
+  ready(function() {
+    document.querySelectorAll('.quotecar-mount').forEach(function(mount) {
+      var items = Array.prototype.slice.call(mount.querySelectorAll('.quotecar-item'));
+      if (items.length < 2) return;
+      var current = 0;
+      var timer = null;
+      var manual = false;
+
+      // Reserve the height of the tallest quote so the controls don't jump.
+      function measure() {
+        mount.classList.remove('is-ready');
+        mount.style.minHeight = '';
+        var max = 0;
+        items.forEach(function(it) { max = Math.max(max, it.offsetHeight); });
+        mount.style.minHeight = max + 'px';
+        mount.classList.add('is-ready');
+      }
+
+      var controls = document.createElement('div');
+      controls.className = 'quotecar-controls';
+      var prev = document.createElement('button');
+      prev.type = 'button';
+      prev.className = 'quotecar-arrow';
+      prev.setAttribute('aria-label', 'Previous quote');
+      prev.innerHTML = chevron('left');
+      var next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'quotecar-arrow';
+      next.setAttribute('aria-label', 'Next quote');
+      next.innerHTML = chevron('right');
+      var dots = document.createElement('div');
+      dots.className = 'quotecar-dots';
+      items.forEach(function(_, i) {
+        var d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'quotecar-dot';
+        d.setAttribute('aria-label', 'Go to quote ' + (i + 1));
+        d.addEventListener('click', function() { manual = true; stopAuto(); show(i); });
+        dots.appendChild(d);
+      });
+      controls.appendChild(prev);
+      controls.appendChild(dots);
+      controls.appendChild(next);
+      mount.parentNode.insertBefore(controls, mount.nextSibling);
+
+      function show(i) {
+        current = (i + items.length) % items.length;
+        items.forEach(function(it, j) { it.classList.toggle('is-active', j === current); });
+        var ds = dots.querySelectorAll('.quotecar-dot');
+        for (var j = 0; j < ds.length; j++) ds[j].classList.toggle('is-active', j === current);
+      }
+      function startAuto() {
+        if (manual || timer) return;
+        timer = setInterval(function() { show(current + 1); }, AUTO_MS);
+      }
+      function stopAuto() {
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+      prev.addEventListener('click', function() { manual = true; stopAuto(); show(current - 1); });
+      next.addEventListener('click', function() { manual = true; stopAuto(); show(current + 1); });
+      mount.addEventListener('mouseenter', stopAuto);
+      mount.addEventListener('mouseleave', startAuto);
+
+      measure();
+      show(0);
+      startAuto();
+      var t;
+      window.addEventListener('resize', function() {
+        clearTimeout(t);
+        t = setTimeout(measure, 150);
+      }, { passive: true });
+    });
+  });
+})();
+</script>

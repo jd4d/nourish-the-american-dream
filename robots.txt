@@ -1,0 +1,20 @@
+# Nourish the American Dream — robots.txt
+#
+# This site welcomes both traditional search engines and LLM / AI crawlers.
+# Childhood hunger is an issue we want as many people as possible to know
+# about — including anyone using ChatGPT, Claude, Perplexity, or Gemini
+# to ask how they can help. See /llms.txt for a curated LLM-friendly
+# site map.
+
+User-agent: *
+Allow: /
+
+# Webflow auto-generates CMS template URLs that don't render meaningful
+# standalone content. The items in these collections are consumed inside
+# other pages (the carousels on /partners-toolkit and the map + national
+# strip on /local-orgs), so the bare template URLs are thin duplicates.
+Disallow: /detail_toolkit-items
+Disallow: /detail_local-orgs-collection
+
+# Webflow auto-generates this with all canonical URLs.
+Sitemap: https://nourishtheamericandream.org/sitemap.xml

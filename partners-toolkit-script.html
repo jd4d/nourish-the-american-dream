@@ -1,0 +1,853 @@
+<!--
+  PASTE THIS into Webflow Designer:
+
+  Pages panel → /partners-toolkit (gear icon) → Custom Code
+  → "Before </body> tag" → replace the previous content with everything below,
+  including the <script> tags.
+  Save changes. Then click the eye icon (Preview) to test, or Publish.
+
+  v3.1 — Hosted-file cards now detect .mp4 download URLs and render a <video>
+         element (with #t=0.001 to force first-frame poster), a centered
+         circular play overlay covering the whole video area, and a small
+         parsed metadata line under the title (duration · language · aspect).
+         Click the video / overlay to play inline with native controls.
+         Download button still works via the action link.
+
+  v3.0 — Floating "Go to Toolkit" button (.ptk-go-toolkit) injected into the
+         body, fixed bottom-right, white pill with chevron. Visible whenever
+         the toolkit section is below the viewport top; hides as soon as
+         scroll reaches or passes #toolkit. Replaces the inline hero jump
+         link with a global persistent affordance.
+
+  v2.9 — Hosted-file card thumbnail fallback. If a .ptoolkit-card-hosted has
+         no bound thumbnail (no <img>, empty src, or load error), it uses the
+         download URL from the action link as the image source so visual cards
+         work even before custom thumbnails are uploaded.
+
+  v2.8 — Adds the Fundraising Reporting Instructions section (.ptk-reporting)
+         between Canva templates and FAQs, with TOC walker pickup and
+         responsive overrides for the hairline date table at small breakpoints.
+
+  v2.7 — FAQ groups now live inside #toolkit grid (no separate beige section).
+         Custom .ptk-faq-* markup with grid-template-rows trick for smooth
+         height animations on open/close. Document-delegated click toggles
+         data-faq-open on each .ptk-faq-row. TOC walker harvests
+         .ptk-faq-group inside #toolkit alongside the carousel subsections,
+         so FAQ groups appear at the bottom of the sidebar nav.
+-->
+
+<script>
+(function(){
+  if(!document.querySelector('.ptoolkit-carousel'))return;
+
+  var MAX_CAPTION_CHARS = 280;
+
+  // 1. Load Swiper CSS from CDN
+  var l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = 'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css';
+  document.head.appendChild(l);
+
+  // 2. Inject custom CSS: carousel polish, nav arrows, modal, TOC sidebar + mobile sheet
+  var st = document.createElement('style');
+  st.textContent = ''
+    + '.ptoolkit-carousel{position:relative}'
+    + '.ptoolkit-carousel.swiper-initialized{overflow:hidden;padding-bottom:0}'
+    + '.ptoolkit-carousel.swiper-initialized .swiper-wrapper{gap:0}'
+
+    /* Nav buttons */
+    + '.ptk-nav{position:absolute;top:50%;margin-top:-22px;width:44px;height:44px;padding:0;background:#fff;color:#000;border:0;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,0.35);transition:transform .2s ease, opacity .2s ease;z-index:10}'
+    + '.ptk-prev{left:12px}'
+    + '.ptk-next{right:12px}'
+    + '.ptk-nav:hover{transform:scale(1.08)}'
+    + '.ptk-nav.swiper-button-disabled{opacity:.35;cursor:default;pointer-events:none}'
+    + '.ptk-nav:focus-visible{outline:2px solid #F20C0C;outline-offset:2px}'
+
+    /* Caption preview modal */
+    + '.ptk-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s ease}'
+    + '.ptk-modal.is-open{opacity:1;pointer-events:auto}'
+    + '.ptk-modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,0.6)}'
+    + '.ptk-modal-card{position:relative;background:#fff;border-radius:3px;padding:56px 40px 40px;max-width:640px;width:calc(100% - 40px);max-height:80vh;display:flex;flex-direction:column;gap:20px;box-shadow:0 32px 64px rgba(0,0,0,0.4);font-family:"Libre Caslon Text",serif}'
+    + '.ptk-modal-close{position:absolute;top:14px;right:14px;width:36px;height:36px;background:transparent;border:0;cursor:pointer;color:#000;font-size:28px;line-height:1;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:background .15s ease;padding:0}'
+    + '.ptk-modal-close:hover{background:rgba(0,0,0,0.06)}'
+    + '.ptk-modal-header{display:flex;flex-direction:column;gap:6px}'
+    + '.ptk-modal-meta{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#000;opacity:0.5}'
+    + '.ptk-modal-meta:empty{display:none}'
+    + '.ptk-modal-title{font-size:24px;font-weight:700;line-height:1.2;color:#000;margin:0;letter-spacing:-0.005em}'
+    + '.ptk-modal-title:empty{display:none}'
+    + '.ptk-modal-body{font-size:17px;line-height:1.65;color:#000;overflow-y:auto;max-height:50vh}'
+
+    /* Rich text spacing inside modal */
+    + '.ptk-modal-body p{margin:0 0 1em 0}'
+    + '.ptk-modal-body p:last-child{margin-bottom:0}'
+    + '.ptk-modal-body ul,.ptk-modal-body ol{margin:0 0 1em 0;padding-left:1.5em}'
+    + '.ptk-modal-body li{margin-bottom:.25em}'
+    + '.ptk-modal-body strong{font-weight:700}'
+    + '.ptk-modal-body em{font-style:italic}'
+    + '.ptk-modal-body a{color:#F20C0C;text-decoration:underline}'
+
+    /* Rich text spacing inside copywriting card body */
+    + '.ptoolkit-card-copywriting-body p{margin:0 0 .75em 0}'
+    + '.ptoolkit-card-copywriting-body p:last-child{margin-bottom:0}'
+    + '.ptoolkit-card-copywriting-body ul,.ptoolkit-card-copywriting-body ol{margin:0 0 .75em 0;padding-left:1.5em}'
+    + '.ptoolkit-card-copywriting-body li{margin-bottom:.15em}'
+    + '.ptoolkit-card-copywriting-body strong{font-weight:700}'
+    + '.ptoolkit-card-copywriting-body em{font-style:italic}'
+    + '.ptoolkit-card-copywriting-body br{display:block;content:"";margin-top:.3em}'
+
+    /* Fundraising Reporting section — single-class responsive overrides only.
+       All structural styles live in Webflow's class system (created via WHTML
+       css param at insertion time), each rule keyed to one class. */
+    + '@media screen and (max-width:991px){'
+    +   '.ptk-reporting-h3{font-size:28px}'
+    + '}'
+    + '@media screen and (max-width:767px){'
+    +   '.ptk-reporting-h3{font-size:24px;margin-bottom:20px}'
+    +   '.ptk-reporting-p{font-size:15px;margin-bottom:24px}'
+    +   '.ptk-reporting-table{margin-top:24px;margin-bottom:28px}'
+    +   '.ptk-reporting-row{padding-top:14px;padding-bottom:14px;column-gap:16px}'
+    +   '.ptk-reporting-celltitle{font-size:15px}'
+    +   '.ptk-reporting-cellsub{font-size:12px}'
+    +   '.ptk-reporting-date{font-size:15px}'
+    + '}'
+
+    /* FAQ inside toolkit grid — editorial dark accordions. Structural styles
+       come from WHTML css param; this block adds responsive overrides and the
+       [data-faq-open] state rules. */
+    + '.ptk-faq-row[data-faq-open="true"] .ptk-faq-q-icon{transform:rotate(45deg);opacity:1}'
+    + '.ptk-faq-row[data-faq-open="true"] .ptk-faq-a-wrap{grid-template-rows:1fr}'
+    + '@media screen and (max-width:991px){'
+    +   '.ptk-faqs-block{margin-top:96px}'
+    +   '.ptk-faq-group{margin-top:72px}'
+    +   '.ptk-faq-grouph{font-size:26px;margin-bottom:24px}'
+    +   '.ptk-faq-q-text{font-size:18px}'
+    + '}'
+    + '@media screen and (max-width:767px){'
+    +   '.ptk-faqs-block{margin-top:72px}'
+    +   '.ptk-faq-group{margin-top:56px}'
+    +   '.ptk-faq-grouph{font-size:22px;margin-bottom:20px}'
+    +   '.ptk-faq-q{padding-top:22px;padding-bottom:22px;column-gap:20px}'
+    +   '.ptk-faq-q-text{font-size:16px}'
+    +   '.ptk-faq-q-icon{width:22px;height:22px}'
+    +   '.ptk-faq-a p{font-size:15px;padding-right:0;margin-bottom:24px}'
+    + '}'
+
+    + '.ptk-modal-copy{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:#F20C0C;color:#fff;border:0;padding:10px 18px;border-radius:3px;font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;font-family:"Libre Caslon Text",serif;transition:transform .15s ease}'
+    + '.ptk-modal-copy svg{display:block}'
+    + '.ptk-modal-copy:hover{transform:translateY(-1px)}'
+
+    /* TOC sidebar (desktop) */
+    + '.ptoolkit-toc{font-family:"Libre Caslon Text",serif}'
+    + '.ptoolkit-toc-label{font-size:11px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:rgba(255,255,255,0.5);margin-bottom:20px}'
+    + '.ptoolkit-toc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;border-left:1px solid rgba(255,255,255,0.15)}'
+    + '.ptoolkit-toc-item{list-style:none}'
+    + '.ptoolkit-toc-link{display:block;padding:8px 0 8px 16px;margin-left:-1px;border-left:2px solid transparent;color:rgba(255,255,255,0.55);text-decoration:none;font-size:14px;font-weight:700;line-height:1.35;transition:color .15s ease, border-color .15s ease, transform .15s ease}'
+    + '.ptoolkit-toc-link:hover{color:rgba(255,255,255,0.9);transform:translateX(2px)}'
+    + '.ptoolkit-toc-link.is-active{color:#F20C0C;border-left-color:#F20C0C}'
+
+    /* TOC mobile: hide desktop sidebar */
+    + '@media screen and (max-width:991px){'
+    +   '.ptoolkit-toc-mount{display:none !important}'
+    + '}'
+
+    /* TOC mobile floating button */
+    + '.ptoolkit-toc-btn{'
+    +   'position:fixed;bottom:24px;right:20px;z-index:99;'
+    +   'display:none;align-items:center;gap:8px;'
+    +   'background:#F20C0C;color:#fff;border:0;'
+    +   'padding:12px 18px;border-radius:3px;'
+    +   'font-family:"Libre Caslon Text",serif;'
+    +   'font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;'
+    +   'box-shadow:0 8px 24px rgba(0,0,0,0.35);cursor:pointer;'
+    +   'max-width:calc(100vw - 40px);'
+    +   'opacity:0;pointer-events:none;transform:translateY(20px);'
+    +   'transition:opacity .25s ease, transform .25s ease;'
+    + '}'
+    + '.ptoolkit-toc-btn.is-toolkit-visible{opacity:1;pointer-events:auto;transform:translateY(0)}'
+    + '.ptoolkit-toc-btn-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}'
+    + '.ptoolkit-toc-btn svg{display:block;flex-shrink:0}'
+    + '@media screen and (max-width:991px){.ptoolkit-toc-btn{display:inline-flex}}'
+
+    /* TOC mobile bottom sheet */
+    + '.ptoolkit-toc-sheet{position:fixed;inset:0;z-index:100;opacity:0;pointer-events:none;transition:opacity .25s ease}'
+    + '.ptoolkit-toc-sheet.is-open{opacity:1;pointer-events:auto}'
+    + '.ptoolkit-toc-sheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,0.55)}'
+    + '.ptoolkit-toc-sheet-panel{'
+    +   'position:absolute;bottom:0;left:0;right:0;'
+    +   'max-height:75vh;overflow-y:auto;'
+    +   'background:#fff;'
+    +   'border-top-left-radius:8px;border-top-right-radius:8px;'
+    +   'padding:24px 20px 32px;'
+    +   'transform:translateY(100%);transition:transform .3s ease;'
+    +   'font-family:"Libre Caslon Text",serif;'
+    +   'box-shadow:0 -16px 48px rgba(0,0,0,0.25);'
+    + '}'
+    + '.ptoolkit-toc-sheet.is-open .ptoolkit-toc-sheet-panel{transform:translateY(0)}'
+    + '.ptoolkit-toc-sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}'
+    + '.ptoolkit-toc-sheet-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(0,0,0,0.5)}'
+    + '.ptoolkit-toc-sheet-close{width:32px;height:32px;background:transparent;border:0;cursor:pointer;color:#000;font-size:24px;line-height:1;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;transition:background .15s ease}'
+    + '.ptoolkit-toc-sheet-close:hover{background:rgba(0,0,0,0.06)}'
+    + '.ptoolkit-toc-sheet-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}'
+    + '.ptoolkit-toc-sheet-item{list-style:none}'
+    + '.ptoolkit-toc-sheet-link{display:block;padding:14px 16px;color:#000;text-decoration:none;font-size:16px;font-weight:700;border-radius:3px;transition:background .15s ease}'
+    + '.ptoolkit-toc-sheet-link:hover,.ptoolkit-toc-sheet-link:active{background:rgba(0,0,0,0.05)}'
+    + '.ptoolkit-toc-sheet-link.is-active{color:#F20C0C;background:rgba(242,12,12,0.06)}'
+
+    /* Floating "Go to Toolkit" button — sticky bottom-right, hides at/below toolkit */
+    + '.ptk-go-toolkit{'
+    +   'position:fixed;bottom:24px;right:24px;z-index:50;'
+    +   'display:inline-flex;align-items:center;column-gap:10px;'
+    +   'padding:14px 22px;background:#fff;color:var(--_colors---black);'
+    +   'font-family:"Libre Caslon Text",serif;'
+    +   'font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;'
+    +   'text-decoration:none;border-radius:999px;'
+    +   'box-shadow:0 12px 32px rgba(0,0,0,0.18);'
+    +   'cursor:pointer;opacity:0;pointer-events:none;'
+    +   'transform:translateY(12px);'
+    +   'transition:opacity .25s ease, transform .25s ease;'
+    + '}'
+    + '.ptk-go-toolkit.is-visible{opacity:1;pointer-events:auto;transform:translateY(0)}'
+    + '.ptk-go-toolkit.is-visible:hover{transform:translateY(-2px)}'
+    + '.ptk-go-toolkit:focus-visible{outline:2px solid #F20C0C;outline-offset:3px}'
+    + '.ptk-go-toolkit svg{display:block;flex-shrink:0}'
+    + '@media screen and (max-width:767px){'
+    +   '.ptk-go-toolkit{bottom:20px;right:20px;padding:12px 18px;font-size:12px;letter-spacing:1.5px}'
+    + '}'
+
+    /* Hosted-file video preview — applies when card image-display contains a <video> */
+    + '.ptoolkit-card-image-display.has-video{position:relative;background-color:#000}'
+    + '.ptoolkit-card-video-fill{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:3px}'
+    + '.ptoolkit-card-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;padding:0;cursor:pointer;color:var(--_colors---black);transition:background .2s ease}'
+    + '.ptoolkit-card-play:hover{background:rgba(0,0,0,0.08)}'
+    + '.ptoolkit-card-play-icon{display:flex;align-items:center;justify-content:center;width:56px;height:56px;background:rgba(255,255,255,0.95);border-radius:50%;box-shadow:0 8px 24px rgba(0,0,0,0.35);transition:transform .2s ease}'
+    + '.ptoolkit-card-play:hover .ptoolkit-card-play-icon{transform:scale(1.06)}'
+    + '.ptoolkit-card-play-icon svg{display:block;margin-left:3px}'
+    + '.ptoolkit-card-video-meta{margin-top:8px;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--_colors---black);opacity:0.55}';
+  document.head.appendChild(st);
+
+  function isTruthyAttr(val) {
+    if (val === null || val === undefined) return false;
+    var v = String(val).toLowerCase();
+    return v === 'true' || v === '1' || v === 'on' || v === 'yes' || v === '';
+  }
+
+  // 3. Apply brand-color swatch styling
+  function applyBrandColorStyling(){
+    document.querySelectorAll('.ptoolkit-card-swatch[data-bg-color]').forEach(function(swatch){
+      var bgColor = swatch.getAttribute('data-bg-color');
+      if (bgColor) swatch.style.backgroundColor = bgColor;
+      var textOnDark = isTruthyAttr(swatch.getAttribute('data-text-on-dark'));
+      var hex = swatch.querySelector('.ptoolkit-card-hex');
+      if (hex) {
+        hex.classList.remove('hex-on-light', 'hex-on-dark');
+        hex.classList.add(textOnDark ? 'hex-on-dark' : 'hex-on-light');
+      }
+      var hasBorder = isTruthyAttr(swatch.getAttribute('data-has-border'));
+      if (hasBorder) {
+        swatch.style.borderTopWidth = '1px';
+        swatch.style.borderRightWidth = '1px';
+        swatch.style.borderBottomWidth = '1px';
+        swatch.style.borderLeftWidth = '1px';
+        swatch.style.borderTopStyle = 'solid';
+        swatch.style.borderRightStyle = 'solid';
+        swatch.style.borderBottomStyle = 'solid';
+        swatch.style.borderLeftStyle = 'solid';
+        swatch.style.borderTopColor = 'rgba(0,0,0,0.08)';
+        swatch.style.borderRightColor = 'rgba(0,0,0,0.08)';
+        swatch.style.borderBottomColor = 'rgba(0,0,0,0.08)';
+        swatch.style.borderLeftColor = 'rgba(0,0,0,0.08)';
+      }
+    });
+  }
+  applyBrandColorStyling();
+
+  // 3b. Hosted-file thumbnail/video fallback. If the download URL is an image
+  //     and no thumbnail is bound, use the URL as the image source. If it's a
+  //     video, swap the image area for a <video> with first-frame poster, a
+  //     play overlay, and parsed metadata (duration · language · aspect).
+  function isVideoUrl(u){ return /\.(mp4|webm|mov|m4v)(?:\?|#|$)/i.test(u); }
+  function injectVideoPreview(card, wrap, url){
+    // Remove any existing <img>
+    var existing = wrap.querySelector('img, video');
+    if (existing) existing.remove();
+
+    // Append #t=0.001 to force first frame as poster
+    var src = url + (url.indexOf('#') > -1 ? '' : '#t=0.001');
+
+    var video = document.createElement('video');
+    video.src = src;
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+    video.className = 'ptoolkit-card-video-fill';
+    wrap.appendChild(video);
+
+    wrap.classList.add('has-video');
+
+    var overlay = document.createElement('button');
+    overlay.type = 'button';
+    overlay.className = 'ptoolkit-card-play';
+    overlay.setAttribute('aria-label', 'Play video');
+    overlay.innerHTML = '<span class="ptoolkit-card-play-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 22 12 6 21 6 3"/></svg></span>';
+    wrap.appendChild(overlay);
+
+    overlay.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      video.controls = true;
+      video.muted = false;
+      var p = video.play();
+      if (p && typeof p.then === 'function') p.catch(function(){});
+      overlay.remove();
+      wrap.classList.remove('has-video');
+    });
+  }
+  function applyHostedThumbnailFallback(){
+    document.querySelectorAll('.ptoolkit-card-hosted').forEach(function(card){
+      var action = card.querySelector('.ptoolkit-card-action');
+      var url = action && action.getAttribute('href');
+      if (!url || url === '#' || url.length < 2) return;
+
+      var wrap = card.querySelector('.ptoolkit-card-image-display');
+      if (!wrap) return;
+
+      // Video URL → inject <video> + play overlay + metadata
+      if (isVideoUrl(url)) {
+        injectVideoPreview(card, wrap, url);
+        return;
+      }
+
+      // Otherwise existing image-fallback logic
+      var img = wrap.querySelector('img');
+      if (img) {
+        var hasSrc = img.getAttribute('src') && img.getAttribute('src').length > 0;
+        if (!hasSrc) {
+          img.src = url;
+          if (!img.getAttribute('alt')) img.alt = '';
+        } else {
+          img.addEventListener('error', function(){
+            if (img.src !== url) img.src = url;
+          });
+        }
+      } else {
+        var newImg = document.createElement('img');
+        newImg.className = 'ptoolkit-card-image-fill';
+        newImg.alt = '';
+        newImg.style.display = 'block';
+        newImg.style.width = '100%';
+        newImg.style.height = '100%';
+        newImg.style.objectFit = 'cover';
+        newImg.style.objectPosition = 'center';
+        newImg.src = url;
+        wrap.appendChild(newImg);
+      }
+    });
+  }
+  applyHostedThumbnailFallback();
+
+  // 4. JS-controlled smooth scroll with ease-out-cubic
+  function easeOutCubic(t){ return 1 - Math.pow(1 - t, 3); }
+  var SCROLL_DURATION = 700;
+  var scrollAnim = null;
+
+  function smoothScrollTo(targetY){
+    if (scrollAnim) cancelAnimationFrame(scrollAnim);
+    var startY = window.pageYOffset;
+    var distance = targetY - startY;
+    if (Math.abs(distance) < 2) { window.scrollTo(0, targetY); return; }
+    var startTime = performance.now();
+    function step(now){
+      var elapsed = now - startTime;
+      var progress = Math.min(elapsed / SCROLL_DURATION, 1);
+      var eased = easeOutCubic(progress);
+      window.scrollTo(0, startY + distance * eased);
+      if (progress < 1) scrollAnim = requestAnimationFrame(step);
+      else scrollAnim = null;
+    }
+    scrollAnim = requestAnimationFrame(step);
+  }
+
+  function scrollToTargetId(id){
+    var target = document.getElementById(id);
+    if (!target) return;
+    var offset = (window.innerWidth < 992) ? 76 : 100;
+    var targetY = target.getBoundingClientRect().top + window.pageYOffset - offset;
+    smoothScrollTo(targetY);
+  }
+
+  // Delegated anchor click handler — catches Hero "Jump to toolkit",
+  // TOC links, and any other in-page anchors.
+  document.addEventListener('click', function(e){
+    var a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var href = a.getAttribute('href');
+    if (!href || href.length <= 1) return;
+    var id = href.slice(1);
+    var target = document.getElementById(id);
+    if (!target) return;
+    e.preventDefault();
+    scrollToTargetId(id);
+    // If sheet is open, close it
+    if (sheet && sheet.classList.contains('is-open')) closeSheet();
+  });
+
+  // 5. Build the TOC — flat list of entries
+  var tocEntries = [];  // [{ id, label }]
+  var tocLinks = [];    // desktop sidebar <a> elements
+  var sheetLinks = [];  // mobile sheet <a> elements
+  var sheet, mobileBtn, mobileBtnLabel;
+
+  function buildTOC(){
+    var mount = document.querySelector('.ptoolkit-toc-mount');
+    var toolkit = document.getElementById('toolkit');
+    if (!toolkit) return;
+
+    function harvest(subsectionSelector, headingSelector){
+      toolkit.querySelectorAll(subsectionSelector).forEach(function(subsection){
+        // Skip sections explicitly hidden via the .hidden combo class
+        if (subsection.classList.contains('hidden')) return;
+        var heading = subsection.querySelector(headingSelector);
+        var label = heading ? heading.textContent.trim() : '';
+        if (subsection.id && label) {
+          tocEntries.push({ id: subsection.id, label: label });
+        }
+      });
+    }
+    // Toolkit carousels: H3 inside .ptoolkit-subsection
+    harvest('.ptoolkit-subsection', '.ptoolkit-h3');
+    // Fundraising Reporting instructions block
+    harvest('.ptk-reporting', '.ptk-reporting-h3');
+    // FAQs umbrella section — single TOC entry for all four groups inside
+    harvest('.ptk-faqs-block', '.ptk-faqs-block-title');
+
+    if (!tocEntries.length) return;
+
+    // Build desktop sidebar nav
+    if (mount) {
+      var nav = document.createElement('nav');
+      nav.className = 'ptoolkit-toc';
+      nav.setAttribute('aria-label', 'Toolkit contents');
+      var label = document.createElement('div');
+      label.className = 'ptoolkit-toc-label';
+      label.textContent = 'Toolkit Contents';
+      nav.appendChild(label);
+      var list = document.createElement('ul');
+      list.className = 'ptoolkit-toc-list';
+      tocEntries.forEach(function(entry){
+        var li = document.createElement('li');
+        li.className = 'ptoolkit-toc-item';
+        var a = document.createElement('a');
+        a.className = 'ptoolkit-toc-link';
+        a.href = '#' + entry.id;
+        a.textContent = entry.label;
+        a.setAttribute('data-toc-target', entry.id);
+        li.appendChild(a);
+        list.appendChild(li);
+        tocLinks.push(a);
+      });
+      nav.appendChild(list);
+      mount.innerHTML = '';
+      mount.appendChild(nav);
+    }
+
+    // Build mobile floating button + sheet
+    buildMobileToc();
+
+    setupTocActiveTracking();
+    setupToolkitVisibilityTracking();
+  }
+
+  function buildMobileToc(){
+    // Floating button
+    mobileBtn = document.createElement('button');
+    mobileBtn.type = 'button';
+    mobileBtn.className = 'ptoolkit-toc-btn';
+    mobileBtn.setAttribute('aria-label', 'Open toolkit contents');
+    mobileBtn.innerHTML = ''
+      + '<span class="ptoolkit-toc-btn-label">Toolkit Contents</span>'
+      + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
+    document.body.appendChild(mobileBtn);
+    mobileBtnLabel = mobileBtn.querySelector('.ptoolkit-toc-btn-label');
+
+    // Sheet
+    sheet = document.createElement('div');
+    sheet.className = 'ptoolkit-toc-sheet';
+    var sheetHtml = ''
+      + '<div class="ptoolkit-toc-sheet-backdrop" data-sheet-close></div>'
+      + '<div class="ptoolkit-toc-sheet-panel">'
+      +   '<div class="ptoolkit-toc-sheet-head">'
+      +     '<div class="ptoolkit-toc-sheet-title">Toolkit Contents</div>'
+      +     '<button type="button" class="ptoolkit-toc-sheet-close" aria-label="Close" data-sheet-close>×</button>'
+      +   '</div>'
+      +   '<ul class="ptoolkit-toc-sheet-list">';
+    tocEntries.forEach(function(entry){
+      sheetHtml += '<li class="ptoolkit-toc-sheet-item"><a class="ptoolkit-toc-sheet-link" href="#' + entry.id + '" data-toc-target="' + entry.id + '">' + entry.label + '</a></li>';
+    });
+    sheetHtml += '</ul></div>';
+    sheet.innerHTML = sheetHtml;
+    document.body.appendChild(sheet);
+
+    sheetLinks = Array.prototype.slice.call(sheet.querySelectorAll('.ptoolkit-toc-sheet-link'));
+
+    // Open / close behaviors
+    mobileBtn.addEventListener('click', function(){
+      sheet.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
+    });
+    sheet.addEventListener('click', function(e){
+      var el = e.target;
+      if (el && (el.hasAttribute('data-sheet-close') || el.closest('[data-sheet-close]'))) {
+        closeSheet();
+      }
+    });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape' && sheet.classList.contains('is-open')) closeSheet();
+    });
+  }
+
+  function closeSheet(){
+    if (!sheet) return;
+    sheet.classList.remove('is-open');
+    document.body.style.overflow = '';
+  }
+
+  // Update both sidebar links and sheet links to reflect active state
+  function setActiveLink(id){
+    tocLinks.forEach(function(l){ l.classList.toggle('is-active', l.getAttribute('data-toc-target') === id); });
+    sheetLinks.forEach(function(l){ l.classList.toggle('is-active', l.getAttribute('data-toc-target') === id); });
+    // Update mobile button label to current section
+    if (mobileBtnLabel) {
+      var entry = tocEntries.filter(function(e){ return e.id === id; })[0];
+      if (entry) mobileBtnLabel.textContent = entry.label;
+    }
+  }
+
+  function setupTocActiveTracking(){
+    if (!tocEntries.length || !('IntersectionObserver' in window)) return;
+    var activeSet = new Set();
+    var orderedIds = tocEntries.map(function(e){ return e.id; });
+
+    function refresh(){
+      if (!activeSet.size) {
+        if (orderedIds[0]) setActiveLink(orderedIds[0]);
+        return;
+      }
+      for (var i = 0; i < orderedIds.length; i++) {
+        if (activeSet.has(orderedIds[i])) {
+          setActiveLink(orderedIds[i]);
+          return;
+        }
+      }
+    }
+
+    var observer = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        var id = entry.target.id;
+        if (entry.isIntersecting) activeSet.add(id);
+        else activeSet.delete(id);
+      });
+      refresh();
+    }, { rootMargin: '-100px 0px -70% 0px', threshold: 0 });
+
+    orderedIds.forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    refresh();
+  }
+
+  function setupToolkitVisibilityTracking(){
+    if (!mobileBtn || !('IntersectionObserver' in window)) return;
+    var toolkit = document.getElementById('toolkit');
+    if (!toolkit) return;
+    var observer = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        mobileBtn.classList.toggle('is-toolkit-visible', entry.isIntersecting);
+      });
+    }, { threshold: 0, rootMargin: '0px 0px -10% 0px' });
+    observer.observe(toolkit);
+  }
+
+  buildTOC();
+
+  // 5b. Floating "Go to Toolkit" button — injected, fixed bottom-right,
+  //     visible until the toolkit section reaches the viewport top.
+  function setupGoToToolkitButton(){
+    var toolkit = document.getElementById('toolkit');
+    if (!toolkit) return;
+    var btn = document.createElement('a');
+    btn.className = 'ptk-go-toolkit';
+    btn.href = '#toolkit';
+    btn.setAttribute('aria-label', 'Scroll to toolkit');
+    btn.innerHTML = ''
+      + '<span>Go to Toolkit</span>'
+      + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+    document.body.appendChild(btn);
+
+    var ticking = false;
+    function update(){
+      var top = toolkit.getBoundingClientRect().top;
+      btn.classList.toggle('is-visible', top > 0);
+      ticking = false;
+    }
+    function onScroll(){
+      if (!ticking) {
+        window.requestAnimationFrame(update);
+        ticking = true;
+      }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    update();
+  }
+  setupGoToToolkitButton();
+
+  // 6. Caption setup — preserves <p>/<ul>/etc. structure when truncating
+  var cardFullHtml = new WeakMap();
+  var cardFullText = new WeakMap();
+  function setupCaptions(){
+    document.querySelectorAll('.ptoolkit-card-copywriting-body').forEach(function(body){
+      var card = body.closest('.ptoolkit-card');
+      if (!card) return;
+      var fullHtml = body.innerHTML;
+      var fullText = body.innerText;
+      cardFullHtml.set(card, fullHtml);
+      cardFullText.set(card, fullText);
+      if (fullText.length <= MAX_CAPTION_CHARS) return;
+
+      // Walk top-level block children, keep whole blocks until we hit the
+      // char limit, then truncate the last partial block.
+      var children = Array.prototype.slice.call(body.children);
+      if (!children.length) {
+        var trunc = fullText.slice(0, MAX_CAPTION_CHARS).replace(/\s+\S*$/, '');
+        body.textContent = trunc + '…';
+        return;
+      }
+
+      var accLen = 0;
+      var keptHtml = [];
+      for (var i = 0; i < children.length; i++) {
+        var c = children[i];
+        var cText = c.innerText;
+        if (accLen + cText.length <= MAX_CAPTION_CHARS) {
+          keptHtml.push(c.outerHTML);
+          accLen += cText.length;
+          continue;
+        }
+        var remaining = MAX_CAPTION_CHARS - accLen;
+        var tag = c.tagName.toLowerCase();
+        if (remaining > 40) {
+          var truncText = cText.slice(0, remaining).replace(/\s+\S*$/, '');
+          keptHtml.push('<' + tag + '>' + truncText + '…</' + tag + '>');
+        } else if (keptHtml.length) {
+          // Tack ellipsis onto last kept block
+          keptHtml[keptHtml.length - 1] = keptHtml[keptHtml.length - 1].replace(/<\/(\w+)>\s*$/, '…</$1>');
+        }
+        break;
+      }
+      body.innerHTML = keptHtml.join('');
+    });
+  }
+  setupCaptions();
+
+  // 7. Toast
+  var t = document.createElement('div');
+  t.id = 'ptk-toast';
+  t.style.cssText = [
+    'position:fixed','bottom:32px','left:50%',
+    'transform:translateX(-50%) translateY(20px)',
+    'background:#000','color:#fff',
+    'padding:12px 22px','border-radius:30px',
+    'font-size:14px','font-weight:600',
+    'font-family:"Libre Caslon Text",serif',
+    'opacity:0','pointer-events:none',
+    'transition:opacity .2s ease, transform .2s ease',
+    'z-index:9999','letter-spacing:.02em'
+  ].join(';');
+  document.body.appendChild(t);
+  function toast(msg){
+    t.textContent = msg;
+    t.style.opacity = '1';
+    t.style.transform = 'translateX(-50%) translateY(0)';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function(){
+      t.style.opacity = '0';
+      t.style.transform = 'translateX(-50%) translateY(20px)';
+    }, 2000);
+  }
+  function copyToClipboard(text, message){
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ toast(message); });
+    }
+  }
+
+  // 8. Caption preview modal
+  var modal = document.createElement('div');
+  modal.className = 'ptk-modal';
+  modal.innerHTML = ''
+    + '<div class="ptk-modal-backdrop" data-modal-close></div>'
+    + '<div class="ptk-modal-card">'
+    +   '<button type="button" class="ptk-modal-close" aria-label="Close preview" data-modal-close>×</button>'
+    +   '<div class="ptk-modal-header"><div class="ptk-modal-meta"></div><h3 class="ptk-modal-title"></h3></div>'
+    +   '<div class="ptk-modal-body"></div>'
+    +   '<button type="button" class="ptk-modal-copy" aria-label="Copy text">'
+    +     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+    +     '<span>Copy</span>'
+    +   '</button>'
+    + '</div>';
+  document.body.appendChild(modal);
+  var modalMeta = modal.querySelector('.ptk-modal-meta');
+  var modalTitle = modal.querySelector('.ptk-modal-title');
+  var modalBody = modal.querySelector('.ptk-modal-body');
+  var modalCopyBtn = modal.querySelector('.ptk-modal-copy');
+  var modalCurrentCard = null;
+
+  function openModal(card){
+    modalCurrentCard = card;
+    var html = cardFullHtml.get(card) || '';
+    var metaEl = card.querySelector('.ptoolkit-card-meta');
+    var titleEl = card.querySelector('.ptoolkit-card-title');
+    modalMeta.textContent = metaEl ? metaEl.textContent.trim() : '';
+    modalTitle.textContent = titleEl ? titleEl.textContent.trim() : '';
+    modalBody.innerHTML = html;
+    modal.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeModal(){
+    modal.classList.remove('is-open');
+    document.body.style.overflow = '';
+    modalCurrentCard = null;
+  }
+  modal.addEventListener('click', function(e){
+    var el = e.target;
+    if (el && (el.hasAttribute('data-modal-close') || el.closest('[data-modal-close]'))) closeModal();
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal();
+  });
+  modalCopyBtn.addEventListener('click', function(){
+    var text = modalCurrentCard ? cardFullText.get(modalCurrentCard) : modalBody.innerText;
+    if (text) copyToClipboard(text, 'Copied to clipboard');
+  });
+
+  // 9. Build prev/next nav buttons
+  function makeArrow(dir){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ptk-nav ptk-' + dir;
+    b.setAttribute('aria-label', dir === 'prev' ? 'Previous cards' : 'Next cards');
+    var pts = dir === 'prev' ? '15 18 9 12 15 6' : '9 18 15 12 9 6';
+    b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="' + pts + '"/></svg>';
+    return b;
+  }
+
+  // 10. Action-button delegation — wired immediately so handlers fire even if
+  //     Swiper fails to load or one carousel's init throws. Single click
+  //     listener on document handles all action types.
+  document.addEventListener('click', function(e){
+    // Brand-color copy hex
+    var copyHex = e.target.closest('.ptoolkit-card-action[data-copy]');
+    if (copyHex) {
+      e.preventDefault();
+      var hex = copyHex.getAttribute('data-copy');
+      if (hex) copyToClipboard(hex, 'Color copied to clipboard');
+      return;
+    }
+    // Social-image copy URL
+    var copyUrl = e.target.closest('[data-action="copy-image-url"]');
+    if (copyUrl) {
+      e.preventDefault();
+      var imgCard = copyUrl.closest('.ptoolkit-card');
+      var img = imgCard && imgCard.querySelector('img');
+      if (img && img.src) copyToClipboard(img.src, 'Image URL copied to clipboard');
+      return;
+    }
+    // Social-image download
+    var dlBtn = e.target.closest('[data-action="download-image"]');
+    if (dlBtn) {
+      e.preventDefault();
+      var dlCard = dlBtn.closest('.ptoolkit-card');
+      var dlImg = dlCard && dlCard.querySelector('img');
+      if (dlImg && dlImg.src) {
+        var a = document.createElement('a');
+        a.href = dlImg.src; a.download = ''; a.target = '_blank';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      }
+      return;
+    }
+    // Copywriting copy caption
+    var copyCap = e.target.closest('[data-action="copy-caption"]');
+    if (copyCap) {
+      e.preventDefault();
+      var capCard = copyCap.closest('.ptoolkit-card');
+      var capText = capCard && cardFullText.get(capCard);
+      if (capText) copyToClipboard(capText, 'Copied to clipboard');
+      return;
+    }
+    // Copywriting preview caption
+    var previewCap = e.target.closest('[data-action="preview-caption"]');
+    if (previewCap) {
+      e.preventDefault();
+      var prevCard = previewCap.closest('.ptoolkit-card');
+      if (prevCard) openModal(prevCard);
+      return;
+    }
+    // Store banner copy
+    var copyBanner = e.target.closest('[data-action="copy-banner"]');
+    if (copyBanner) {
+      e.preventDefault();
+      var bRow = copyBanner.closest('.ptk-banner-item');
+      var bName = bRow && bRow.querySelector('.ptk-banner-name');
+      if (bName) copyToClipboard(bName.textContent.trim(), 'Copied to clipboard');
+      return;
+    }
+    // Supporting message copy
+    var copyMsg = e.target.closest('[data-action="copy-message"]');
+    if (copyMsg) {
+      e.preventDefault();
+      var msgRow = copyMsg.closest('.ptk-msg-item');
+      var msgText = msgRow && msgRow.querySelector('.ptk-msg-text');
+      if (msgText) copyToClipboard(msgText.textContent.trim(), 'Copied to clipboard');
+      return;
+    }
+    // FAQ accordion toggle
+    var faqBtn = e.target.closest('.ptk-faq-q');
+    if (faqBtn) {
+      e.preventDefault();
+      var faqRow = faqBtn.closest('.ptk-faq-row');
+      if (!faqRow) return;
+      var isOpen = faqRow.getAttribute('data-faq-open') === 'true';
+      faqRow.setAttribute('data-faq-open', isOpen ? 'false' : 'true');
+      return;
+    }
+  });
+
+  // 11. Load Swiper JS, then init carousels. try/catch around each init so
+  //     one bad carousel doesn't kill the rest.
+  var s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js';
+  s.onload = function(){
+    document.querySelectorAll('.ptoolkit-carousel').forEach(function(carousel){
+      try {
+        var prev = makeArrow('prev');
+        var next = makeArrow('next');
+        carousel.appendChild(prev);
+        carousel.appendChild(next);
+        new Swiper(carousel, {
+          slidesPerView: 1.15, slidesPerGroup: 1, spaceBetween: 16,
+          grabCursor: true, keyboard: { enabled: true }, a11y: { enabled: true },
+          navigation: { nextEl: next, prevEl: prev },
+          breakpoints: {
+            768: { slidesPerView: 2, slidesPerGroup: 2, spaceBetween: 20 },
+            992: { slidesPerView: 3, slidesPerGroup: 3, spaceBetween: 24 }
+          }
+        });
+      } catch(err) {
+        console.warn('[partners-toolkit] Swiper init failed for', carousel, err);
+      }
+    });
+  };
+  s.onerror = function(){ console.warn('[partners-toolkit] Swiper failed to load'); };
+  document.head.appendChild(s);
+})();
+</script>

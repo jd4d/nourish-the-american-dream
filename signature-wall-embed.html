@@ -1,0 +1,284 @@
+<!-- Signature wall — public "add your name" widget.
+     Source of truth. Paste this whole file into the single HTML Embed inside
+     .signwall-inner on /our-declaration (the heading/eyebrow above it are native).
+     Mosaic + form + the persistent bottom-right "Sign the Declaration" button all
+     live here (dynamic, so it must be an embed).
+
+     TO GO LIVE: set CFG.API_BASE to the deployed worker URL (e.g.
+     https://declaration-signatures.<account>.workers.dev). While it's empty the
+     wall shows sample names and the form runs in demo mode (nothing is stored).
+     Spam protection (Cloudflare Turnstile) to be added before launch. -->
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Allura&family=Alex+Brush&family=Tangerine:wght@400;700&family=Pinyon+Script&family=Libre+Caslon+Text:ital@0;1&display=swap');
+#sw-root{font-family:"Libre Caslon Text",Georgia,serif;}
+#sw-mosaic{text-align:center;max-width:1000px;margin:0 auto;overflow-x:hidden;border-top:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12);padding:40px 0;}
+.sw-name{display:inline-block;max-width:100%;color:#fff;line-height:.95;margin:7px 13px;white-space:normal;overflow-wrap:anywhere;opacity:0;transform:translateY(8px) rotate(var(--rot,0deg));transition:opacity .2s ease,transform .2s ease;}
+.sw-name.in{opacity:var(--op,1);transform:translateY(0) rotate(var(--rot,0deg));}
+.sw-form{max-width:600px;margin:56px auto 0;text-align:center;}
+.sw-form-title{font-size:27px;color:#fff;margin-bottom:24px;}
+.sw-fields{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;margin-bottom:26px;}
+.sw-in{flex:1;min-width:220px;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.35);color:#fff;font-family:"Libre Caslon Text",serif;font-size:17px;padding:9px 2px;outline:none;}
+.sw-in:focus{border-bottom-color:#F20C0C;}
+.sw-in::placeholder{color:rgba(255,255,255,.4);}
+.sw-btn{background:#F20C0C;color:#fff;font-weight:700;font-size:15px;letter-spacing:2px;text-transform:uppercase;padding:17px 38px;border:none;border-radius:2px;cursor:pointer;font-family:"Libre Caslon Text",serif;}
+.sw-btn:disabled{opacity:.5;cursor:default;}
+.sw-msg{min-height:22px;margin-top:16px;font-size:15px;color:rgba(255,255,255,.7);}
+.sw-cert-reopen{margin:14px 0 2px;}
+.sw-cert-link{color:#fff;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;opacity:.82;}
+.sw-cert-link:hover{opacity:1;}
+.sw-private{max-width:480px;margin:2px auto 24px;font-size:13px;line-height:1.5;color:rgba(255,255,255,.5);text-align:center;}
+.sw-cert-ov{position:fixed;top:0;left:0;right:0;bottom:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78);padding:20px;overflow:auto;}
+.sw-cert-ov.open{display:flex;}
+.sw-cert-box{position:relative;background:#EAE7E3;color:#14110f;border-radius:6px;max-width:420px;width:100%;padding:22px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.5);font-family:"Libre Caslon Text",Georgia,serif;}
+.sw-cert-x{position:absolute;top:6px;right:12px;background:none;border:none;font-size:30px;line-height:1;color:#14110f;cursor:pointer;}
+.sw-cert-h{font-size:19px;font-weight:700;margin-bottom:14px;min-height:24px;}
+.sw-cert-img{display:block;width:100%;height:auto;border-radius:3px;box-shadow:0 4px 16px rgba(0,0,0,.25);background:#EAE7E3;aspect-ratio:4/5;}
+.sw-cert-actions{display:flex;gap:12px;justify-content:center;margin-top:16px;}
+.sw-cert-actions .sw-btn{text-decoration:none;display:inline-block;}
+.sw-fab{position:fixed;right:28px;bottom:28px;z-index:60;display:inline-flex;align-items:center;gap:10px;background:#F20C0C;color:#fff;font-weight:700;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;padding:15px 26px;border-radius:40px;text-decoration:none;box-shadow:0 6px 22px rgba(0,0,0,.35);cursor:pointer;transition:opacity .35s ease,transform .35s ease;}
+.sw-fab svg{display:block;}
+.sw-fab-chev{display:none;line-height:0;}
+.sw-fab.hide{opacity:0;pointer-events:none;transform:translateY(16px);}
+@media screen and (max-width:767px){.sw-fab{flex-direction:column;gap:2px;width:58px;height:58px;padding:0;justify-content:center;right:16px;bottom:16px;}.sw-fab-txt{display:none;}.sw-fab-chev{display:block;}.sw-form-title{font-size:23px;}}
+</style>
+<div id="sw-root">
+  <div id="sw-mosaic"></div>
+  <div class="sw-form" id="sw-form">
+    <div class="sw-form-title">Add your signature</div>
+    <div class="sw-fields">
+      <input id="sw-name" class="sw-in" maxlength="60" placeholder="Your name *" />
+      <input id="sw-zip" class="sw-in" maxlength="10" inputmode="numeric" autocomplete="postal-code" placeholder="ZIP code *" />
+    </div>
+    <div class="sw-fields">
+      <input id="sw-title" class="sw-in" maxlength="80" placeholder="Title (optional)" />
+      <input id="sw-org" class="sw-in" maxlength="80" placeholder="Organization (optional)" />
+    </div>
+    <div class="sw-private">Your ZIP, title, and organization are kept private and internal — only your name appears on the wall.</div>
+    <button id="sw-submit" class="sw-btn">Add my signature</button>
+    <div id="sw-msg" class="sw-msg"></div>
+  </div>
+</div>
+<a id="sw-fab" class="sw-fab" aria-label="Sign the Declaration">
+  <span class="sw-fab-ico" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 17-2.156-1.868A.5.5 0 0 0 18 15.5v.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1c0-2.545-3.991-3.97-8.5-4a1 1 0 0 0 0 5c4.153 0 4.745-11.295 5.708-13.5a2.5 2.5 0 1 1 3.31 3.284"/><path d="M3 21h18"/></svg></span>
+  <span class="sw-fab-txt">Sign the Declaration</span>
+  <span class="sw-fab-chev" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+</a>
+<div id="sw-cert-ov" class="sw-cert-ov" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Your signed certificate">
+  <div class="sw-cert-box">
+    <button id="sw-cert-x" class="sw-cert-x" aria-label="Close">&times;</button>
+    <div class="sw-cert-h">Thank you for standing up to end hunger.</div>
+    <img id="sw-cert-img" class="sw-cert-img" alt="Certificate: I signed a declaration of the end of hunger in America" />
+    <div class="sw-cert-actions">
+      <a id="sw-cert-dl" class="sw-btn" download="i-signed.png">Download</a>
+      <button id="sw-cert-share" class="sw-btn" hidden>Share</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var CFG={
+    API_BASE:"https://declaration-signatures.nourishtheamericandream.workers.dev", // live worker
+    SHOW_SAMPLES:false // show only real signatures (we have enough now). Demo names were display-only, never stored.
+  };
+  var fonts=['Allura','Alex Brush','Pinyon Script','Tangerine'];
+  var SAMPLE=["James Carter","Maria Gonzalez","David Kim","Sarah Whitfield","Aiden Brooks","Priya Nair","Marcus Bell","Emily Chen","Robert Hayes","Fatima Al-Sayed","John Mwangi","Hannah Park","Luis Romero","Grace O'Connor","Daniel Cohen","Aaliyah Johnson","Thomas Reed","Mei Lin","Carlos Vega","Nora Sullivan","Ethan Wright","Sofia Russo","Jamal Harris","Olivia Bennett","Henry Adams","Leila Hassan","Noah Foster","Ava Morales","William Tan","Isabella Cruz","George Ellison","Yuki Tanaka","Samuel Ortiz","Chloe Walker","Benjamin Stone","Amara Okafor","Lucas Meyer","Ella Hughes","Diego Santos","Hazel Greene","Owen Murphy","Layla Ahmed","Caleb Ward","Zoe Campbell","Ryan Patel","Naomi Levine","Eli Brooks","Maya Robinson","Adam Frost","Clara Webb","Victor Ramos","Ruth Bauer","Simon Clarke","Tara Nguyen","Felix Moore","Iris Donovan","Oscar Reyes","Nina Petrova","Gabriel Stone","Lena Fischer","Devon Pierce","Anya Sharma","Hugo Martin","Bianca Lopez","Theo Walsh","Mira Joshi","Roman Diaz","Esme Carter","Jonah Pratt","Talia Cohen","Quinn Barrett","Soraya Khan"];
+  var mosaic=document.getElementById('sw-mosaic');
+  var nameI=document.getElementById('sw-name');
+  var zipI=document.getElementById('sw-zip'), titleI=document.getElementById('sw-title'), orgI=document.getElementById('sw-org');
+  var btn=document.getElementById('sw-submit'), msg=document.getElementById('sw-msg'), form=document.getElementById('sw-form'), fab=document.getElementById('sw-fab');
+  function hash(n){var x=0;for(var i=0;i<n.length;i++)x=(x*31+n.charCodeAt(i))%100000;return x;}
+  function makeName(n){
+    var hsh=hash(n),f=fonts[hsh%4],tang=(f==='Tangerine');
+    var size=(tang?42:28)+(hsh%14),rot=((hsh%7)-3)*0.7,op=0.74+(hsh%24)/100;
+    var s=document.createElement('span');s.className='sw-name';s.textContent=n;
+    s.style.fontFamily='"'+f+'", cursive';s.style.fontSize=size+'px';
+    s.style.setProperty('--rot',rot+'deg');s.style.setProperty('--op',op);
+    return s;
+  }
+  // One continuous flow (no chunk wrappers) so names wrap edge-to-edge with no orphan
+  // partial lines at block boundaries. Fine for the realistic scale (hundreds–low thousands).
+  function fadeInChildren(){
+    var kids=mosaic.querySelectorAll('.sw-name:not(.in)');
+    for(var i=0;i<kids.length;i++){(function(el,d){setTimeout(function(){el.classList.add('in');},d);})(kids[i],Math.min(i,200)*4);}
+  }
+  function renderList(list){ var frag=document.createDocumentFragment(); for(var i=0;i<list.length;i++)frag.appendChild(makeName(list[i])); mosaic.appendChild(frag); }
+  function showEmpty(){ mosaic.innerHTML='<div id="sw-empty" style="color:rgba(255,255,255,.5);font-size:18px;padding:8px 0;">Be the first to add your name.</div>'; }
+  function addSignature(n){ var e=document.getElementById('sw-empty'); if(e&&e.parentNode)e.parentNode.removeChild(e); var el=makeName(n); mosaic.appendChild(el); requestAnimationFrame(function(){ el.classList.add('in'); }); }
+  function startFade(){ if('IntersectionObserver' in window){ var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){fadeInChildren();io.disconnect();}});},{threshold:0,rootMargin:'600px 0px 600px 0px'}); io.observe(mosaic);} else { fadeInChildren(); } }
+  function init(list){ if(list&&list.length){ renderList(list); startFade(); } else { showEmpty(); } }
+  // SHOW_SAMPLES appends demo names to the DISPLAY only — they are never POSTed/stored.
+  function displayList(real){ return CFG.SHOW_SAMPLES ? real.concat(SAMPLE) : real; }
+  if(CFG.API_BASE){
+    fetch(CFG.API_BASE+'/names').then(function(r){return r.json();}).then(function(j){
+      init(displayList((j.names||[]).filter(Boolean)));
+    }).catch(function(){ init(displayList([])); });
+  } else { init(SAMPLE); } // demo only (no worker configured)
+  // form submit
+  function errText(reason){
+    // Never reveal that a name was rejected for being offensive — blocked/title_blocked
+    // fall through to the same generic message as a server error.
+    if(reason==='duplicate') return 'It looks like that name has already signed.';
+    if(reason==='rate') return 'You’ve added several signatures already — please try again later.';
+    if(reason==='missing') return 'Please enter your name.';
+    if(reason==='zip_missing'||reason==='zip_shape') return 'Please enter a valid US ZIP code.';
+    if(reason==='length'||reason==='shape'||reason==='words'||reason==='link'
+       ||reason==='title_shape'||reason==='title_link'||reason==='title_length'||reason==='title_type'
+       ||reason==='org_shape'||reason==='org_link'||reason==='org_length'||reason==='org_type') return 'Please check your details, then try again.';
+    // blocked / title_blocked / org_blocked intentionally fall through to the generic message below.
+    return 'Sorry, we couldn’t add that signature. Please try again.';
+  }
+  function showThanks(n){
+    addSignature(n);
+    form.innerHTML='<div class="sw-form-title">Thank you for signing.</div>'
+      +'<div class="sw-msg" style="color:rgba(255,255,255,.85);">Your name is now part of the Declaration.</div>'
+      +'<div class="sw-cert-reopen"><a href="#" id="sw-view-cert" class="sw-cert-link">View your certificate</a></div>';
+    var vc=document.getElementById('sw-view-cert');
+    if(vc)vc.addEventListener('click',function(e){e.preventDefault();reopenCert();});
+  }
+  // ---- Shareable certificate (pops on a successful sign) ----
+  var FILL='#14110f';
+  var SV={};
+  SV.End='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 283.33 168.89" fill="'+FILL+'"><path d="M128.44,19.9c-5,6.99-12.99,17.18-19.98,24.58-5.99-2.2-17.78-6.79-29.17-11.99v40.96h32.57c-1.8,9.19-3,14.19-4.4,22.38-3.6-2-7.39-2.6-10.79-2.6h-17.38v54.35c2.2.2,6.79.2,9.19.2,16.59,0,29.17-5.99,37.17-12.19l1.6,2.4c-9.99,13.79-24.58,27.38-55.55,27.38-40.76,0-68.54-24.18-68.54-67.34,0-30.57,22.98-56.95,39.96-65.54l2.4,1.8c-12.39,11.39-18.58,32.37-18.58,49.16,0,17.78,3.6,31.97,10.99,42.56,6.39-4.6,8.19-11.19,8.19-20.18v-59.35c17.18-13.19,28.37-22.98,40.16-33.37,16.98,6.79,24.58,9.59,32.77,9.59,1.8,0,3.8-1.2,6.39-5l3,2.2ZM75.68,30.69l-2.2-1-5.99,5.2v75.33s-14.59,9.19-27.77,18.38c7.99,9.99,19.78,16.19,35.97,18.58V30.69Z"/><path d="M207.36,147.58c-4,3.8-10.59,10.39-15.39,14.99-5-3.8-14.99-10.79-19.18-13.59v-.8c2-1.2,3.4-3.6,3.4-9.59v-71.94c-3.6-2.8-6.99-4.8-10.19-6.99,0,0-5.79,4.6-6.99,5.6v78.33c2.4,2,4.2,3,6.79,5v.2c-4.8,4.2-10.39,9.39-14.59,13.59-5.99-4.6-12.39-9.59-16.19-12.39v-.8c1.8-1.4,3.4-3.6,3.4-10.19v-74.53c-3.8-3-7.39-4.4-9.99-4.6l-.4-.4c5.79-5.4,10.19-9.59,15.19-14.99,6.39,5,13.59,10.19,18.18,13.39h.2l15.79-13.39c6.59,4.6,15.59,10.79,22.78,15.19v.8c-2.2,1.6-3.4,3.8-3.4,7.99v74.13c3.2,2.4,7.79,4.8,10.19,4.6l.4.4Z"/><path d="M279.29,63.86c-2.4,2-3.4,3.6-3.4,10.99v65.34c-11.39,6.39-21.58,12.59-34.17,22.18-6.59-4.4-19.98-12.39-27.58-16.59v-.8c2-1,3.4-3,3.4-6.99v-73.93c4.4-2.4,15.19-8.79,21.78-13.19l-7.19-7.79c-9.59-10.59-11.59-12.79-11.59-21.18,0-5.99,3.4-13.79,6.39-19.38l2.2.8c-1.2,5.6.2,9.79,11.39,20.98,0,0,31.57,32.97,38.77,38.77v.8ZM255.31,147.78v-79.93l-12.79-13.59-4.4,2.8v80.93c4,2.6,12.39,7.59,16.78,9.99l.4-.2Z"/></svg>';
+  SV.of='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41.94 49.61" fill="'+FILL+'"><path d="M20.84,18.57c-.45.35-.85.8-.85,2.26v17.46c-2.31,1.3-5.92,3.56-8.63,5.57-2.21-1.5-4.77-3.11-6.87-4.31v-.2c.6-.25.85-.9.85-1.96v-17.61c2.56-1.46,6.02-3.66,8.63-5.57,2.11,1.35,4.72,3.01,6.87,4.16v.2ZM14.82,40.25v-19.87c-1.15-.8-2.86-1.86-4.16-2.61l-.15.05v19.87c1.1.8,3.06,2.01,4.21,2.66l.1-.1Z"/><path d="M37.85,5.58l-3.41,3.61h-.05c-1.41-.6-2.81-1.15-3.86-2.01l-.1.05v9.93h6.07l-1.41,2.91h-4.67v18.41c1.45.65,1.91.85,2.41.85.35,0,.7-.3,1.15-.8l.35-.4.8.8-4.97,4.92c-2.31-1.4-4.06-2.41-5.77-3.21v-.25c.65-.35.85-.95.85-2.36v-17.96h-3.11l1.45-2.91h1.66v-7.83c3.51-1.96,6.02-3.56,8.63-5.62,2.61,1.76,3.26,1.86,3.81,1.71l.15.15Z"/></svg>';
+  SV.hunger='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 447.72 206.94" fill="'+FILL+'"><path d="M69.59,62.66c-2.6,1.6-2.8,4.6-2.8,9.19v74.73c0,17.58-5.6,31.77-32.17,42.96l-3.2-1.4c10.39-8.39,14.79-16.79,14.79-35.37v-83.33c-3-2-5.99-3.6-10.79-6.59l-6.39,5v78.93c1.4,1.4,4.8,3.6,6.79,5v.4c-4,3.4-11.39,9.79-14.59,13.39-4.8-4-12.19-9.59-16.19-12.39v-.8c2-1,3.4-3.6,3.4-9.59V23.29c0-4.8-.4-7.99-2-10.19l.8-.4c2.8.8,6.99,4.2,8.39,8.19h.4c3-6.59,6.99-12.59,15.59-15.19l.6.4c-1.8,2.8-3.2,6.39-3.2,13.39v43.96c5.2-4,13.39-11.39,18.38-15.79,6.19,4.4,14.79,9.59,22.18,14.39v.6Z"/><path d="M155.71,150.78c-5.79,5.4-10.19,9.59-15.19,14.99-6.39-5-12.39-9.39-18.18-13.39h-.2l-15.79,13.39c-6.59-4.6-15.59-10.79-22.78-15.19v-.8c2.2-1.6,3.4-3.8,3.4-7.99v-74.13c-3.2-2.4-7.79-4.8-10.19-4.6l-.4-.4c4-3.8,10.79-9.99,15.59-14.99,5.99,4.6,13.79,10.19,18.98,13.59v.8c-2.4,1.2-3.4,3.6-3.4,9.59v71.94c3.8,3.2,6.79,5.99,9.39,7.59,0,0,6.59-5.79,7.79-6.79v-77.73c-2.4-2-4.2-3-6.79-5v-.2c3.8-3.4,10.59-9.59,14.79-13.79,4,3.4,11.19,9.19,15.99,12.59v.8c-2.4,1.4-3.4,3.6-3.4,10.19v74.53c3.8,3,7.39,4.4,9.99,4.6l.4.4Z"/><path d="M236.63,150.78c-4,3.8-10.59,10.39-15.39,14.99-5-3.8-14.99-10.79-19.18-13.59v-.8c2-1.2,3.4-3.6,3.4-9.59v-71.94c-3.6-2.8-6.99-4.8-10.19-6.99,0,0-5.79,4.6-6.99,5.6v78.33c2.4,2,4.2,3,6.79,5v.2c-4.8,4.2-10.39,9.39-14.59,13.59-5.99-4.6-12.39-9.59-16.19-12.39v-.8c1.8-1.4,3.4-3.6,3.4-10.19v-74.53c-3.8-3-7.39-4.4-9.99-4.6l-.4-.4c5.79-5.4,10.19-9.59,15.19-14.99,6.39,5,13.59,10.19,18.18,13.39h.2l15.79-13.39c6.59,4.6,15.59,10.79,22.78,15.19v.8c-2.2,1.6-3.4,3.8-3.4,7.99v74.13c3.2,2.4,7.79,4.8,10.19,4.6l.4.4Z"/><path d="M304.77,179.95s-12.19,14.99-16.59,21.38c-9.79-5.4-21.98-8.79-37.57-7.79-1,1.2-1.8,3.2-2.6,5.4h-.2c-.4-.8-2-3.6-2.6-5,4.4-6.39,12.79-16.39,23.58-28.57l-25.38-17.18v-.8c1.8-.8,3.4-3.2,3.4-8.19v-69.54c12.19-6.79,23.38-13.59,34.37-22.18,9.39,6.19,20.18,12.59,27.38,16.59v.8c-2.2,1.6-3.4,3.8-3.4,8.39v70.34c0,10.59,8.59,15.99,8.59,22.58,0,4.2-5.4,9.19-8.99,13.79ZM298.97,183.55c-1-14.79-12.39-14.39-14.19-31.17l-20.58,24.38c18.78.2,26.38,3.2,34.57,6.99l.2-.2ZM284.59,146.58v-74.53c-4.8-3.2-10.79-6.99-16.59-10.39l-.6.4v79.53l13.19,9.59,4-4.6Z"/><path d="M344.53,106.42v30.57c12.19,7.79,17.18,9.79,20.78,9.79,1.4,0,2.8-.8,4.2-2.2l1.8-1.8,3,3.2c-4.6,4.4-14.19,13.99-19.18,19.58-8.59-5.4-24.38-14.39-34.57-19.38v-.8c2.4-1.8,3.4-3.6,3.4-9.79V63.66c10.39-2.8,24.18-8.59,35.97-16.19,4.6,9.99,14.99,29.77,20.58,38.76-7.19,5.4-24.58,13.99-35.97,20.18ZM345.52,60.66l-1,.2v40.36c6.19-3,13.99-6.79,18.18-9.59-5-8.19-13.79-23.38-17.19-30.97Z"/><path d="M432.04,85.64h-.8c-5-5.4-12.39-16.19-14.79-21.98l-4.2,4.4v72.74c9.59,5.99,11.39,6.79,14.39,6.79,1.4,0,2.6-1.2,3.8-2.6l1.8-2,3.4,3c-11.79,11.79-19.38,19.58-19.38,19.58-8.39-5.6-17.58-10.59-27.97-15.59v-.8c2.2-2,3.4-3.8,3.4-9.99v-71.54c-4.2-3.2-6.99-4.4-9.99-4.6l-.4-.6c4.6-4.2,10.59-9.59,15.19-14.79,5.6,4.6,11.59,9.99,16.59,13.99,6.99-5.99,9.19-8.39,14.99-13.99,3.8,5.99,10.59,15.59,16.79,22.18-4,4-8.99,10.59-12.79,15.79Z"/></svg>';
+  SV.in='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32.18 42.08" fill="'+FILL+'"><path d="M11.17,37.77l-3.91,3.71c-1.1-.85-3.36-2.46-4.77-3.36v-.2c.65-.4.85-.95.85-2.36v-18.66l-.65-.4c-1.05-.65-1.4-.65-1.96-.65l-.05-.2,3.91-3.76c1.1.85,3.26,2.41,4.77,3.41v.2c-.6.35-.85.85-.85,2.21v18.82c1.56,1,2.11,1.1,2.56,1.1l.1.15ZM4.85,9.37l-1.61-1.76c1.4-1.41,4.77-5.02,5.62-6.27.4.5,1.4,2.66,1.86,3.81-1.2,1-4.26,3.21-5.87,4.21Z"/><path d="M31.49,37.77c-1,.95-2.66,2.61-3.86,3.76-1.25-.95-3.76-2.71-4.82-3.41v-.2c.5-.3.85-.9.85-2.41v-18.06c-.9-.7-1.76-1.2-2.56-1.76,0,0-1.46,1.15-1.76,1.41v19.67c.6.5,1.05.75,1.71,1.25v.05c-1.2,1.05-2.61,2.36-3.66,3.41-1.51-1.15-3.11-2.41-4.06-3.11v-.2c.45-.35.85-.9.85-2.56v-18.71c-.95-.75-1.86-1.1-2.51-1.15l-.1-.1c1.46-1.35,2.56-2.41,3.81-3.76,1.61,1.25,3.41,2.56,4.57,3.36h.05l3.96-3.36c1.66,1.15,3.91,2.71,5.72,3.81v.2c-.55.4-.85.95-.85,2.01v18.61c.8.6,1.96,1.2,2.56,1.15l.1.1Z"/></svg>';
+  SV.America='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 562.09 172" fill="'+FILL+'"><path d="M128.5,143.16c-6.59,6.99-14.59,14.99-18.18,18.98-7.99-6.39-14.39-12.59-23.18-18.58h-.4c-5.2,5.4-10.99,12.39-16.19,18.58-15.99-5.2-43.56-12.79-53.55-12.79-4,5.2-6.59,12.79-6.59,17.38h-.6l-5-4.4c1.2-5.79,2.4-8.79,7.99-16.79L79.35,50.04c-5.6-14.39-14.39-21.78-30.77-21.78-17.19,0-31.17,9.39-31.17,26.38,0,13.59,6.19,24.38,19.98,29.77v.4l-7.39,2.6c-9.79-6.19-17.38-15.59-17.38-33.77,0-21.18,16.59-42.76,44.16-42.76,21.98,0,32.77,7.99,40.56,19.58,4.2-9.59,10.19-13.39,16.19-16.39l1,.2c-2,3.4-4.2,10.39-4.2,16.59v101.71c5.4,3.2,12.99,7.39,18.18,9.99v.6ZM87.14,108.79h-42.56l-14.99,21.58.2.4c17.98,1.6,47.96,11.19,51.75,11.19,1.4,0,4.4-1.2,5.59-2.6v-30.57ZM87.14,95v-48.16h-.6l-32.57,48.16h33.17Z"/><path d="M245.79,147.36l-15.59,14.79c-5.99-4.6-13.99-9.99-19.18-13.39v-.8c2.4-1.6,3.4-3.2,3.4-9.59v-71.94c-3.6-2.8-7.59-5.4-10.59-7.19,0,0-5.4,4.6-6.59,5.6v78.53c2.4,2,4.2,3,6.79,5v.2c-4.8,4.2-14.59,13.59-14.59,13.59-4-3.4-16.19-12.39-16.19-12.39v-1c2-1.2,3.4-3.8,3.4-9.79v-72.54c-3.8-2.8-7.79-5.2-10.59-6.99,0,0-5.4,4.4-6.59,5.4v78.53c2.4,2,4.2,3,6.79,5v.2c-3,2.8-9.79,8.99-14.59,13.59-4-3.4-11.39-8.99-16.19-12.39v-.8c1.8-1.4,3.4-3,3.4-9.59v-75.13c-4.8-3.6-7.39-4.4-9.99-4.6l-.4-.4c5.79-5.4,10.19-9.59,15.19-14.99,6.39,5,12.39,9.39,18.18,13.39h.2l15.79-13.39c6.59,4.6,13.99,9.59,21.18,13.99l16.59-13.99c6.79,4.8,15.19,10.39,22.78,15.19v.8c-1.6,1.4-3.4,3.2-3.4,7.39v74.73c3.2,2.4,7.99,4.8,10.39,4.6l.4.4Z"/><path d="M276.56,103v30.57c12.19,7.79,17.18,9.79,20.78,9.79,1.4,0,2.8-.8,4.2-2.2l1.8-1.8,3,3.2c-4.6,4.4-14.19,13.99-19.18,19.58-8.59-5.4-24.38-14.39-34.57-19.38v-.8c2.4-1.8,3.4-3.6,3.4-9.79V60.24c10.39-2.8,24.18-8.59,35.97-16.19,4.6,9.99,14.99,29.77,20.58,38.76-7.19,5.4-24.58,13.99-35.97,20.18ZM277.56,57.24l-1,.2v40.36c6.19-3,13.99-6.79,18.18-9.59-5-8.19-13.79-23.38-17.19-30.97Z"/><path d="M364.08,82.22h-.8c-5-5.4-12.39-16.19-14.79-21.98l-4.2,4.4v72.74c9.59,5.99,11.39,6.79,14.39,6.79,1.4,0,2.6-1.2,3.8-2.6l1.8-2,3.4,3c-11.79,11.79-19.38,19.58-19.38,19.58-8.39-5.6-17.58-10.59-27.98-15.59v-.8c2.2-2,3.4-3.8,3.4-9.99v-71.53c-4.2-3.2-6.99-4.4-9.99-4.6l-.4-.6c4.6-4.2,10.59-9.59,15.19-14.79,5.6,4.6,11.59,9.99,16.59,13.99,6.99-5.99,9.19-8.39,14.99-13.99,3.8,5.99,10.59,15.59,16.79,22.18-4,4-8.99,10.59-12.79,15.79Z"/><path d="M420.42,147.36l-15.59,14.79c-4.4-3.4-13.39-9.79-18.98-13.39v-.8c2.6-1.6,3.4-3.8,3.4-9.39v-74.33l-2.6-1.6c-4.2-2.6-5.6-2.6-7.79-2.6l-.2-.8,15.59-14.99c4.4,3.4,12.99,9.59,18.98,13.59v.8c-2.4,1.4-3.4,3.4-3.4,8.79v74.93c6.19,4,8.39,4.4,10.19,4.4l.4.6ZM395.24,34.26l-6.39-6.99c5.6-5.6,18.98-19.98,22.38-24.98,1.6,2,5.6,10.59,7.39,15.19-4.8,4-16.99,12.79-23.38,16.79Z"/><path d="M486.96,58.44c-3.6,3.4-11.39,11.99-14.59,15.19h-.2c-5.79-3-14.39-9.39-20.18-15.79l-.8.4v75.33c12.19,7.99,18.78,9.59,22.78,9.59,1.8,0,3.2-.8,4-1.6l1.8-2,3.2,3c-5.4,5.2-12.99,12.99-19.38,19.58-7.19-4.6-27.18-14.99-36.37-19.38v-.8c1.8-1.2,3.4-2.8,3.4-8.19v-67.34c9.99-5.4,23.18-13.59,34.37-22.18,15.39,14.19,19.58,14.19,21.58,13.59l.4.6Z"/><path d="M557.09,147.36c-4.6,4.4-11.19,10.79-15.19,14.79-6.39-5-14.59-10.79-18.58-13.59l-15.79,13.59c-5.6-4.6-14.59-11.19-21.58-15.79v-.8c2.2-1.4,3.4-3.2,3.4-9.99v-22.58c7.19-3.4,13.39-6.79,17.78-9.59-8.19-3-14.99-10.59-14.99-21.38,0-13.99,6.79-20.38,12.99-27.78,3.2-4,5.2-6.59,7.39-9.99,9.59,4.2,26.38,11.99,37.37,15.99v.8c-2.4,1.8-3.4,4.4-3.4,9.39v71.74c1.8,1.8,7.99,5.4,10.19,4.6l.4.6ZM525.92,71.23c-8.59-5.2-12.39-7.59-16.39-7.59-3.6,0-12.59,2.6-12.59,18.38,0,10.59,9.39,19.18,22.38,19.18,1.8,0,4.2-.6,6.59-1.4v-28.57ZM525.92,140.96v-36.57c-2.2.8-4.4,1.4-6.79,1.4-3,0-6.39-.8-8.99-1.6-1,1.8-1.4,4.8-1.4,8.39v28.18c3.4,2.2,5.99,4.4,9.79,6.59l7.39-6.39Z"/></svg>';
+  var VB={End:[283.33,168.89],of:[41.94,49.61],hunger:[447.72,206.94],in:[32.18,42.08],America:[562.09,172]};
+  var LOGO_URL='https://s3.amazonaws.com/webflow-prod-assets/69f9fc9ef7331a2a5d377a3c/6a037cf6f59644e629ba0320_ALBCIV194296_NourishingNeighbors_Logo_ALBCo_CMYK.svg';
+  var logoP=null, certUrl=null, lastName='';
+  // SVG -> Image via data-URI: same-origin by spec, so the canvas is never tainted.
+  // Inject explicit width/height so Firefox rasterizes it (it ignores viewBox-only SVGs).
+  function svgToImg(svg,w,h){
+    svg=svg.replace('<svg ','<svg width="'+w+'" height="'+h+'" ');
+    return new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im);};im.onerror=rej;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
+  }
+  // Logo: CORS-clean fetch (S3 sends ACAO:*) -> redraw as a data-URI so toBlob() stays clean.
+  function loadLogo(){
+    if(logoP) return logoP;
+    logoP=fetch(LOGO_URL).then(function(r){return r.text();}).then(function(t){
+      return new Promise(function(res){var im=new Image();im.onload=function(){res(im);};im.onerror=function(){res(null);};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t);});
+    }).catch(function(){return null;});
+    return logoP;
+  }
+  // Pre-composed ornamental border frame (4 mirrored corners + connecting side lines,
+  // baked to the ink color) drawn as one continuous vector so the joins are seamless.
+  var FRAME='<svg width="1080" height="1350" viewBox="0 0 1080 1350" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><g id="o"><path d="M293.301 307.07C260.648 301.551 227 289.73 194.352 271.961C163 254.898 132.609 232.391 104.961 204.742C76.9297 176.699 54.1914 145.891 37.0703 114.148C19.2383 81.1094 7.51172 47.0117 2.23047 13.9492L0 0L13.9492 2.23047C47.0117 7.51172 81.1094 19.2422 114.141 37.0586C145.891 54.1914 176.699 76.9297 204.738 104.961C232.398 132.621 254.91 163.02 271.98 194.379C289.762 227.051 301.57 260.719 307.09 293.379L308.02 298.91L303.121 303.289L303.078 303.371C301.531 304.84 300.07 306.43 298.578 307.961L293.301 307.07ZM204.141 253.992C230.672 268.43 257.852 278.66 284.48 284.48C278.66 257.859 268.43 230.691 254.012 204.172C237.93 174.629 216.57 145.84 190.211 119.48C163.559 92.832 134.391 71.2812 104.441 55.1211C78.2188 40.9688 51.4102 30.9297 25.1914 25.1914C30.9414 51.4219 40.9688 78.2188 55.1211 104.441C71.2812 134.391 92.8281 163.559 119.48 190.211C145.828 216.559 174.602 237.91 204.141 253.992Z" fill="#14110f"/><path d="M301.488 303.02C241.691 366.441 201.859 362.891 162.781 359.398C129.23 356.398 96.3006 353.461 47.3787 407.051L36.7381 418.719L30.41 404.25C24.0311 389.648 20.2694 375.629 18.7616 362.301C15.3709 332.441 23.1912 306.191 38.2186 284.629C52.9881 263.422 74.7381 246.871 99.5389 236.031C115.5 229.059 132.75 224.441 150.219 222.461L157.64 224.539C179.219 241.309 201.879 254.84 224.789 265.012C248.219 275.422 272.09 282.41 295.512 285.852L314.98 288.719L301.488 303.02ZM164.551 339.02C195.719 341.801 227.43 344.621 272.941 302.512C254.191 298.309 235.25 292.031 216.519 283.711C193.109 273.32 170.16 259.82 148.43 243.352C134.371 245.309 120.558 249.199 107.73 254.809C86.3084 264.172 67.6209 278.32 55.0702 296.34C42.7616 314.012 36.3592 335.539 39.1405 360.051C39.91 366.91 41.41 374.012 43.6795 381.352C93.2889 332.66 128.609 335.809 164.551 339.02Z" fill="#14110f"/><path d="M302.512 303.98C292.852 313.641 288.02 326.309 288.02 338.969C288.02 351.629 292.852 364.301 302.512 373.949C312.172 383.609 324.84 388.449 337.5 388.449C350.16 388.449 362.828 383.609 372.488 373.961C382.148 364.301 386.98 351.629 386.98 338.969C386.98 326.301 382.148 313.641 372.488 303.98C362.828 294.32 350.16 289.492 337.5 289.492C324.84 289.492 312.172 294.32 302.512 303.98ZM287.98 289.461C301.66 275.781 319.578 268.941 337.5 268.941C355.41 268.941 373.34 275.781 387.012 289.449C400.68 303.129 407.52 321.051 407.52 338.969C407.52 356.891 400.68 374.809 387.012 388.48C373.34 402.148 355.422 408.992 337.5 408.992C319.578 408.992 301.66 402.148 287.988 388.48C274.309 374.801 267.48 356.879 267.48 338.969C267.48 321.051 274.309 303.129 287.98 289.461Z" fill="#14110f"/><path d="M389.578 384.07C356.961 496.59 289.449 508.27 219.789 520.309C128.121 536.172 32.3594 552.73 22.5703 847.91L2.10938 847.27C12.4492 535.352 116.609 517.34 216.34 500.09C279.578 489.16 340.879 478.559 369.922 378.371L389.578 384.07Z" fill="#14110f"/><path d="M302.27 273.191C344.379 227.671 341.559 195.961 338.77 164.789C335.559 128.851 332.422 93.5309 381.102 43.9293C373.77 41.648 366.66 40.1598 359.801 39.3785C335.289 36.6012 313.762 43.0113 296.102 55.3082C278.078 67.859 263.922 86.5504 254.559 107.968C248.961 120.8 245.07 134.609 243.109 148.671C259.578 170.398 273.07 193.359 283.461 216.769C291.781 235.5 298.07 254.441 302.27 273.191ZM359.148 163.019C362.641 202.109 366.199 241.929 302.781 301.73L288.469 315.218L285.609 295.75C282.16 272.339 275.18 248.468 264.77 225.031C254.602 202.121 241.07 179.468 224.301 157.89L222.211 150.461C224.191 132.992 228.809 115.742 235.789 99.7809C246.629 74.9801 263.18 53.2301 284.379 38.4605C305.949 23.441 332.199 15.6207 362.051 18.9996C375.379 20.5113 389.398 24.2809 404 30.6598L418.469 36.9801L406.809 47.6285C353.219 96.5504 356.16 129.48 359.148 163.019Z" fill="#14110f"/><path d="M376.898 371.391C477.09 342.352 487.691 281.051 498.621 217.809C515.871 118.082 533.879 13.9219 845.801 3.58203L846.441 24.0391C551.262 33.832 534.699 129.582 518.84 221.262C506.801 290.922 495.121 358.43 382.602 391.051L376.898 371.391Z" fill="#14110f"/><path d="M845.801 3.58203L2790 3.58203L2790 24.0391L846.441 24.0391Z" fill="#14110f"/><path d="M22.5703 847.91L22.5703 3560L2.10938 3560L2.10938 847.27Z" fill="#14110f"/></g></defs><use xlink:href="#o" href="#o" transform="translate(54 54) scale(0.177096 0.177096)"/><use xlink:href="#o" href="#o" transform="translate(1026 54) scale(-0.177096 0.177096)"/><use xlink:href="#o" href="#o" transform="translate(54 1296) scale(0.177096 -0.177096)"/><use xlink:href="#o" href="#o" transform="translate(1026 1296) scale(-0.177096 -0.177096)"/></svg>';
+  function frameImg(){return new Promise(function(res){var im=new Image();im.onload=function(){res(im);};im.onerror=function(){res(null);};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(FRAME);});}
+  // Centered text with manual letter-spacing (canvas fillText ignores CSS tracking).
+  function drawTracked(ctx,text,cx,y,sp){
+    var ch=text.split(''),w=ch.map(function(c){return ctx.measureText(c).width;});
+    var total=w.reduce(function(a,b){return a+b;},0)+sp*(ch.length-1),x=cx-total/2,pa=ctx.textAlign;
+    ctx.textAlign='left';
+    for(var i=0;i<ch.length;i++){ctx.fillText(ch[i],x,y);x+=w[i]+sp;}
+    ctx.textAlign=pa;
+  }
+  function fitFont(ctx,text,family,maxW,px){
+    while(px>26){ctx.font=px+'px "'+family+'", cursive';if(ctx.measureText(text).width<=maxW)break;px-=2;}
+    return px;
+  }
+  function renderCert(name){
+    var W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+    var ctx=cv.getContext('2d'),cx=W/2,PAD=90,cw=W-2*PAD;
+    var fp=Promise.resolve();
+    if(document.fonts&&document.fonts.load){
+      fp=Promise.all([document.fonts.load('96px "Allura"'),document.fonts.load('76px "Allura"'),document.fonts.load('700 30px "Libre Caslon Text"'),document.fonts.load('600 24px "Libre Caslon Text"')]).then(function(){return document.fonts.ready;}).catch(function(){});
+    }
+    var keys=['End','of','hunger','in','America'],imgs={};
+    return fp.then(function(){
+      return Promise.all(keys.map(function(k){return svgToImg(SV[k],VB[k][0],VB[k][1]).then(function(im){imgs[k]=im;});}).concat([loadLogo().then(function(l){imgs.__logo=l;}),frameImg().then(function(f){imgs.__frame=f;})]));
+    }).then(function(){
+      ctx.fillStyle='#EAE7E3';ctx.fillRect(0,0,W,H);
+      // official-certificate ornamental frame (single pre-composed continuous vector)
+      if(imgs.__frame)ctx.drawImage(imgs.__frame,0,0,W,H);
+      ctx.fillStyle=FILL;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+      ctx.font='96px "Allura", cursive';ctx.fillText('I signed!',cx,250);
+      ctx.font='700 30px "Libre Caslon Text", serif';drawTracked(ctx,'A DECLARATION OF THE',cx,330,10);
+      var GAP=28,rows=[['End','of','hunger'],['in','America']];
+      var S=Math.min.apply(null,rows.map(function(r){var sum=0;r.forEach(function(k){sum+=VB[k][0];});return (cw-GAP*(r.length-1))/sum;}));
+      S=Math.min(S,1.4);
+      var topY=384;
+      rows.forEach(function(r){
+        var ws=r.map(function(k){return VB[k][0]*S;}),hs=r.map(function(k){return VB[k][1]*S;});
+        var rowW=ws.reduce(function(a,b){return a+b;},0)+GAP*(r.length-1),rowH=Math.max.apply(null,hs),x=cx-rowW/2;
+        r.forEach(function(k,i){
+          var top=(k==='of'||k==='in')?topY+(rowH-hs[i])/2+rowH*0.075:topY+(rowH-hs[i]);
+          if(k==='hunger')top+=0.17*VB.hunger[1]*S;
+          ctx.drawImage(imgs[k],x,top,ws[i],hs[i]);x+=ws[i]+GAP;
+        });
+        topY+=rowH+34;
+      });
+      var ruleY=topY+6;ctx.fillStyle='#F20C0C';ctx.fillRect(cx-60,ruleY,120,5);ctx.fillStyle=FILL;
+      var nf=fitFont(ctx,name,'Allura',cw,76);ctx.font=nf+'px "Allura", cursive';ctx.fillText(name,cx,ruleY+96);
+      if(imgs.__logo){var lw=360,lh=lw*(140.44/554.44);ctx.drawImage(imgs.__logo,cx-lw/2,H-150-lh,lw,lh);}
+      ctx.fillStyle=FILL;ctx.font='600 24px "Libre Caslon Text", serif';drawTracked(ctx,'nourishtheamericandream.org',cx,H-92,2);
+      return new Promise(function(res){cv.toBlob(function(b){res(b);},'image/png');});
+    });
+  }
+  var ov=document.getElementById('sw-cert-ov'),certImg=document.getElementById('sw-cert-img'),certDl=document.getElementById('sw-cert-dl'),certShare=document.getElementById('sw-cert-share'),certX=document.getElementById('sw-cert-x'),certH=document.querySelector('.sw-cert-h');
+  function certEsc(e){if(e.key==='Escape')closeCert();}
+  function openCertModal(){if(!ov)return;ov.classList.add('open');ov.setAttribute('aria-hidden','false');document.addEventListener('keydown',certEsc);if(certX)certX.focus();}
+  // Keep certUrl alive on close so "View your certificate" can re-open instantly;
+  // showCert() revokes the previous URL before each new render, so it never accumulates.
+  function closeCert(){if(!ov)return;ov.classList.remove('open');ov.setAttribute('aria-hidden','true');document.removeEventListener('keydown',certEsc);}
+  function reopenCert(){if(certUrl){openCertModal();}else if(lastName){showCert(lastName);}}
+  function showCert(name){
+    if(!ov)return;
+    lastName=name;
+    if(certH)certH.textContent='Preparing your certificate…';
+    if(certImg)certImg.removeAttribute('src');
+    if(certShare)certShare.hidden=true;
+    openCertModal();
+    renderCert(name).then(function(blob){
+      if(!blob)return;
+      if(certUrl)URL.revokeObjectURL(certUrl);
+      certUrl=URL.createObjectURL(blob);
+      if(certH)certH.textContent='Thank you for standing up to end hunger.';
+      if(certImg)certImg.src=certUrl;
+      if(certDl)certDl.href=certUrl;
+      var file=new File([blob],'i-signed.png',{type:'image/png'});
+      if(certShare&&navigator.canShare&&navigator.canShare({files:[file]})){
+        certShare.hidden=false;
+        certShare.onclick=function(){navigator.share({files:[file],title:'I signed the Declaration',text:'This is what it looks like when we come together to fight hunger. I’ve signed—will you? https://www.nourishtheamericandream.org/our-declaration'}).catch(function(){});};
+      }else if(certShare){certShare.hidden=true;}
+    }).catch(function(){if(certH)certH.textContent='Your certificate couldn’t be generated, but your name is signed.';});
+  }
+  if(certX)certX.addEventListener('click',closeCert);
+  if(ov)ov.addEventListener('click',function(e){if(e.target===ov)closeCert();});
+
+  btn.addEventListener('click',function(){
+    var name=(nameI.value||'').trim(), zip=(zipI.value||'').trim(), title=(titleI.value||'').trim(), org=(orgI.value||'').trim();
+    if(!name){ msg.textContent='Please enter your name.'; nameI.focus(); return; }
+    if(!/^\d{5}(-\d{4})?$/.test(zip)){ msg.textContent='Please enter a valid US ZIP code.'; zipI.focus(); return; }
+    btn.disabled=true; msg.textContent='';
+    if(CFG.API_BASE){
+      fetch(CFG.API_BASE+'/sign',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,zip:zip,title:title||undefined,org:org||undefined})})
+        .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+        .then(function(res){ if(res.ok){ var nm=res.j.name||name; showThanks(nm); showCert(nm); } else { btn.disabled=false; msg.textContent=errText(res.j&&res.j.error); } })
+        .catch(function(){ btn.disabled=false; msg.textContent='Something went wrong. Please try again.'; });
+    } else { showThanks(name); showCert(name); }
+  });
+  // persistent button -> smooth scroll to the form
+  function easeInOutCubic(t){ return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+  function scrollToForm(){
+    // Cancel only on a real user gesture (touch / wheel / key) — NOT on scroll-position
+    // drift. Drift-based cancel false-fires on mobile (the URL bar collapsing during the
+    // scroll shifts the position) and on sub-pixel scroll reporting, which made the button
+    // stop after a tiny jump. Target is recomputed each frame so it always lands on the form.
+    var startY=window.pageYOffset, t0=null, dur=3000, cancelled=false;
+    function target(){ var vh=window.innerHeight||document.documentElement.clientHeight, maxY=Math.max(0,document.documentElement.scrollHeight-vh); return Math.min(maxY,Math.max(0,form.getBoundingClientRect().bottom+window.pageYOffset-vh+28)); }
+    function cancel(){ cancelled=true; off(); }
+    function off(){ window.removeEventListener('touchstart',cancel); window.removeEventListener('wheel',cancel); window.removeEventListener('keydown',cancel); }
+    window.addEventListener('touchstart',cancel,{passive:true});
+    window.addEventListener('wheel',cancel,{passive:true});
+    window.addEventListener('keydown',cancel);
+    function step(ts){ if(cancelled)return; if(t0===null)t0=ts; var p=Math.min((ts-t0)/dur,1); var endY=target(); window.scrollTo(0,Math.round(startY+(endY-startY)*easeInOutCubic(p))); if(p<1)requestAnimationFrame(step); else { window.scrollTo(0,target()); off(); try{nameI.focus({preventScroll:true});}catch(e){nameI.focus();} } }
+    requestAnimationFrame(step);
+  }
+  fab.addEventListener('click',function(e){ e.preventDefault(); scrollToForm(); });
+  // Hide the floating button whenever the form is visible (so it never overlaps the submit button).
+  if('IntersectionObserver' in window){
+    var fio=new IntersectionObserver(function(es){es.forEach(function(e){ if(e.isIntersecting){ fab.classList.add('hide'); } else { fab.classList.remove('hide'); } });},{threshold:0});
+    fio.observe(form);
+  }
+})();
+</script>

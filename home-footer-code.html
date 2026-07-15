@@ -1,0 +1,179 @@
+<!--
+  Webflow page-specific custom code for the Home page.
+  Paste this into: Webflow Designer → Pages → Home (gear) → Custom Code → Before </body> tag
+  Then Save + Publish.
+
+  Why this lives here, not inline in the section CSS:
+  - Webflow's WHTML CSS parser strips @keyframes rules, so all named animations
+    (hero choreography + logo marquee) have to live in page-level custom code.
+  - The PSA video play/pause/fullscreen behavior also lives here as a small JS module.
+-->
+
+<style>
+/* ===== Home hero choreography (desktop) ===== */
+@keyframes hh-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes hh-fade-center {
+  from { opacity: 0; transform: scale(0.94) translateY(24px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes hh-slide-left {
+  from { opacity: 0; transform: translateX(0) translateY(0) scale(0.88) rotate(0deg); }
+  to   { opacity: 1; transform: translateX(-330px) translateY(-12px) scale(1) rotate(-2deg); }
+}
+@keyframes hh-slide-right {
+  from { opacity: 0; transform: translateX(0) translateY(0) scale(0.88) rotate(0deg); }
+  to   { opacity: 1; transform: translateX(330px) translateY(8px) scale(1) rotate(2deg); }
+}
+
+/* ===== Home hero choreography (mobile collage) ===== */
+@keyframes hh-mobile-from-left {
+  from { opacity: 0; transform: translateX(-110vw) rotate(0deg); }
+  to   { opacity: 1; transform: translateX(0) rotate(-7deg); }
+}
+@keyframes hh-mobile-from-right {
+  from { opacity: 0; transform: translateX(110vw) rotate(0deg); }
+  to   { opacity: 1; transform: translateX(0) rotate(5deg); }
+}
+@keyframes hh-mobile-from-bottom {
+  from { opacity: 0; transform: translateY(80vh) rotate(0deg); }
+  to   { opacity: 1; transform: translateY(0) rotate(-3deg); }
+}
+
+/* ===== Partner logo marquee =====
+   Track contains 3 identical groups. Animating by -1/3 (one group width)
+   keeps the loop seamless AND covers the viewport on wide desktops where
+   a single group's width is narrower than the visible area. */
+@keyframes lb-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(calc(-100% / 3)); }
+}
+
+/* ===== Tablet-narrow side-image landing positions ===== */
+@media screen and (max-width: 991px) {
+  @keyframes hh-slide-left {
+    from { opacity: 0; transform: translateX(0) translateY(0) scale(0.88) rotate(0deg); }
+    to   { opacity: 1; transform: translateX(-260px) translateY(-10px) scale(1) rotate(-2deg); }
+  }
+  @keyframes hh-slide-right {
+    from { opacity: 0; transform: translateX(0) translateY(0) scale(0.88) rotate(0deg); }
+    to   { opacity: 1; transform: translateX(260px) translateY(8px) scale(1) rotate(2deg); }
+  }
+}
+
+/* ===== Respect reduced-motion preferences ===== */
+@media (prefers-reduced-motion: reduce) {
+  .hh-eyebrow, .hh-img-center, .hh-img-side, .hh-headline, .hh-cta-wrap {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .lb-track { animation: none !important; }
+}
+</style>
+
+<script>
+/* =====================================================
+   PSA video — play/pause/fullscreen
+   - Click play button: unmute, hide overlay, play in place
+   - On mobile (≤767): request native fullscreen so the
+     viewer can rotate the device for landscape playback
+   - Click video while playing: pause and bring overlay back
+   - Video ended / iOS fullscreen exit: reset to first frame
+   ===================================================== */
+(function () {
+  function initPsaSection(section) {
+    var video    = section.querySelector('video');
+    var overlay  = section.querySelector('.psa-overlay, .psa-d-overlay');
+    var playBtn  = section.querySelector('.psa-play, .psa-d-play');
+    var vignette = section.querySelector('.psa-vignette, .psa-d-vignette');
+    if (!video || !overlay) return;
+
+    // The dark gradient (vignette) exists only to make the play button + title
+    // pop against the first frame. Give it a fade so it can lift away on play.
+    if (vignette) vignette.style.transition = 'opacity 0.5s ease';
+
+    var isMobile = function () { return window.matchMedia('(max-width: 767px)').matches; };
+
+    function hideOverlay() {
+      overlay.style.opacity = '0';
+      overlay.style.pointerEvents = 'none';
+      if (vignette) vignette.style.opacity = '0';   // drop the dark layer during playback
+    }
+    function showOverlay() {
+      overlay.style.opacity = '1';
+      overlay.style.pointerEvents = 'auto';
+      if (vignette) vignette.style.opacity = '1';   // bring it back when idle/paused
+    }
+
+    function startPlayback(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      video.muted = false;
+      hideOverlay();
+
+      if (isMobile()) {
+        if (video.requestFullscreen)            { video.requestFullscreen().catch(function(){}); }
+        else if (video.webkitRequestFullscreen) { video.webkitRequestFullscreen(); }
+        else if (video.webkitEnterFullscreen)   { video.webkitEnterFullscreen(); } // iOS Safari
+      }
+
+      var p = video.play();
+      if (p && p.catch) {
+        p.catch(function () {
+          // Autoplay-with-sound blocked → fall back to muted playback
+          video.muted = true;
+          video.play().catch(function () {});
+        });
+      }
+    }
+
+    // Click anywhere on the overlay (title, button, surrounding area) plays the video.
+    // This is more robust than relying on the play button alone, since Webflow can
+    // render <button> elements as Link elements which sometimes intercept clicks.
+    overlay.addEventListener('click', startPlayback);
+    if (playBtn) playBtn.addEventListener('click', startPlayback);
+
+    // Click on the video while playing = pause
+    video.addEventListener('click', function () {
+      if (!video.paused && !video.ended) video.pause();
+    });
+
+    // Sync overlay back when video pauses (but not when it ended)
+    video.addEventListener('pause', function () {
+      if (!video.ended) showOverlay();
+    });
+
+    video.addEventListener('ended', function () {
+      showOverlay();
+      try { video.currentTime = 0; } catch (e) {}
+    });
+
+    // iOS Safari emits this when the user closes the native fullscreen player
+    video.addEventListener('webkitendfullscreen', function () {
+      video.pause();
+      showOverlay();
+    });
+
+    // If the video source fails to load (404, network error, etc.), hide the whole
+    // section so it doesn't render as a dead black box on the page.
+    video.addEventListener('error', function () {
+      section.style.display = 'none';
+    });
+  }
+
+  function initAllPsa() {
+    // Use class-based selectors instead of [data-psa-section] because Webflow's
+    // publish pipeline silently strips custom data-* attributes from Sections.
+    var sections = document.querySelectorAll('.psa-section, .psa-d-section');
+    for (var i = 0; i < sections.length; i++) initPsaSection(sections[i]);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAllPsa);
+  } else {
+    initAllPsa();
+  }
+})();
+</script>

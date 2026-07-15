@@ -1,0 +1,435 @@
+<!-- =============================================================
+     NOURISH THE AMERICAN DREAM — LOCAL ORGS MAP
+     Paste this ENTIRE block into a single Webflow HTML Embed
+     placed between the hero section and the footer.
+
+     SETUP (only two lines to edit — see CONFIG below):
+       1. token  -> your Mapbox PUBLIC access token (pk....)
+       2. style  -> your Mapbox Style URL (mapbox://styles/you/xxxx)
+
+     This embed reads a hidden Collection List of ".org-item"
+     elements elsewhere on the page (see the binding recipe).
+     If the map fails to load, check the Mapbox GL JS version
+     in the two CDN lines just below against mapbox.com docs.
+============================================================= -->
+
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.9.1/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.9.1/mapbox-gl.js"></script>
+
+<div class="lo-map-shell">
+  <div class="lo-toolbar">
+    <div class="lo-search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input class="lo-search-input" type="text" placeholder="Search by name or ZIP code" autocomplete="off" aria-label="Search organizations by name or ZIP code">
+    </div>
+    <div class="lo-dropdown">
+      <button class="lo-dropdown-btn" type="button" aria-haspopup="true" aria-expanded="false">
+        <span class="lo-dropdown-label">All states</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+      <div class="lo-dropdown-panel" role="group" aria-label="Filter by state"></div>
+    </div>
+    <div class="lo-count">Loading organizations&hellip;</div>
+  </div>
+  <div class="lo-mode-toggle" role="tablist" aria-label="Switch between map and list view">
+    <button class="lo-mode-btn is-active" type="button" role="tab" data-mode="map" aria-selected="true">Map</button>
+    <button class="lo-mode-btn" type="button" role="tab" data-mode="list" aria-selected="false">List</button>
+  </div>
+  <div class="lo-layout" data-mode="map">
+    <div class="lo-list">
+      <div class="lo-list-head">Organizations in view</div>
+      <div class="lo-list-scroll"></div>
+    </div>
+    <div class="lo-map"></div>
+  </div>
+</div>
+
+<style>
+  /* Container/spacing is provided by the Webflow section that wraps this embed. */
+  .lo-map-shell { display: block; }
+  .lo-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 24px; position: relative; z-index: 5; }
+  .lo-search { display: flex; align-items: center; gap: 10px; background: var(--_colors---color, #fff); border: 1px solid rgba(0,0,0,.18); border-radius: 2px; padding: 0 14px; flex: 1 1 auto; min-width: 240px; color: rgba(0,0,0,.5); }
+  .lo-search svg { flex: 0 0 auto; }
+  .lo-search-input { border: 0; background: transparent; padding: 14px 0; font: inherit; font-size: 17px; color: var(--_colors---black, #111); width: 100%; outline: none; }
+  .lo-search:focus-within { border-color: var(--_colors---black, #111); }
+  .lo-dropdown { position: relative; }
+  .lo-dropdown-btn { display: flex; align-items: center; gap: 10px; background: var(--_colors---color, #fff); border: 1px solid rgba(0,0,0,.18); border-radius: 2px; padding: 14px 16px; font: inherit; font-size: 17px; color: var(--_colors---black, #111); cursor: pointer; white-space: nowrap; }
+  .lo-dropdown-panel { position: absolute; top: calc(100% + 6px); left: 0; min-width: 240px; max-height: 320px; overflow-y: auto; background: var(--_colors---color, #fff); border: 1px solid rgba(0,0,0,.18); border-radius: 2px; box-shadow: 0 12px 28px rgba(0,0,0,.14); padding: 6px; z-index: 60; display: none; }
+  .lo-dropdown.is-open .lo-dropdown-panel { display: block; }
+  .lo-opt { display: flex; align-items: center; gap: 10px; padding: 9px 10px; cursor: pointer; border-radius: 2px; font-size: 15px; color: var(--_colors---black, #111); }
+  .lo-opt:hover { background: var(--_colors---beige, #f3ecdd); }
+  .lo-opt input { width: 16px; height: 16px; accent-color: var(--_colors---red, #c8102e); margin: 0; }
+  .lo-count { display: none; margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(0,0,0,.5); }
+  .lo-layout { display: flex; height: 78vh; min-height: 560px; max-height: 780px; border: 1px solid rgba(0,0,0,.12); border-radius: 2px; overflow: hidden; background: var(--_colors---color, #fff); }
+  .lo-list { display: flex; flex-direction: column; width: 340px; flex: 0 0 340px; border-right: 1px solid rgba(0,0,0,.12); }
+  .lo-list-head { padding: 18px 20px; border-bottom: 1px solid rgba(0,0,0,.12); font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(0,0,0,.5); flex: 0 0 auto; }
+  .lo-list-scroll { flex: 1 1 auto; overflow-y: auto; }
+  .lo-card { display: flex; gap: 14px; padding: 16px 20px; border: 0; border-bottom: 1px solid rgba(0,0,0,.08); width: 100%; text-align: left; background: none; font: inherit; color: var(--_colors---black, #111); cursor: pointer; }
+  .lo-card:hover, .lo-card.is-active { background: var(--_colors---beige, #f3ecdd); }
+  .lo-card-logo { width: 52px; height: 52px; flex: 0 0 auto; border-radius: 4px; object-fit: cover; background: var(--_colors---beige, #f3ecdd); }
+  .lo-card-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .lo-card-name { font-size: 17px; font-weight: 700; line-height: 1.25; }
+  .lo-card-meta { font-size: 13px; line-height: 1.4; color: rgba(0,0,0,.55); }
+  .lo-card-link { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--_colors---red, #c8102e); margin-top: 2px; text-decoration: none; }
+  .lo-empty { padding: 24px 20px; font-size: 15px; line-height: 1.5; color: rgba(0,0,0,.55); }
+  .lo-map { flex: 1 1 auto; height: 100%; background: var(--_colors---beige, #f3ecdd); }
+
+  /* Popup */
+  .mapboxgl-popup-content { padding: 16px; border-radius: 4px; box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+  .lo-pop { width: 210px; }
+  .lo-pop-logo { width: 100%; height: 96px; object-fit: cover; border-radius: 3px; margin-bottom: 10px; background: var(--_colors---beige, #f3ecdd); display: block; }
+  .lo-pop-name { font-size: 18px; font-weight: 700; line-height: 1.2; margin-bottom: 4px; color: var(--_colors---black, #111); }
+  .lo-pop-addr { font-size: 13px; color: rgba(0,0,0,.6); line-height: 1.4; margin-bottom: 12px; }
+  .lo-pop-btn { display: inline-block; background: var(--_colors---red, #c8102e); color: var(--_colors---color, #fff); text-decoration: none; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 10px 16px; border-radius: 2px; }
+  .mapboxgl-popup-close-button { font-size: 20px; padding: 0 8px; }
+
+  /* Map / List toggle (mobile only) */
+  .lo-mode-toggle { display: none; }
+  .lo-mode-btn { font: inherit; }
+  @media (max-width: 991px) {
+    .lo-list { display: none; }
+    .lo-layout { height: 70vh; min-height: 440px; }
+    .lo-mode-toggle {
+      display: flex;
+      width: 100%;
+      margin-bottom: 16px;
+      background: var(--_colors---color, #fff);
+      border: 1px solid rgba(0,0,0,.18);
+      border-radius: 2px;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    .lo-mode-btn {
+      flex: 1 1 0;
+      background: transparent;
+      border: 0;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(0,0,0,.55);
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background-color .15s ease, color .15s ease;
+    }
+    .lo-mode-btn.is-active {
+      background: var(--_colors---black, #000);
+      color: var(--_colors---color, #fff);
+    }
+    /* List mode: hide map, expand list to full width */
+    .lo-layout[data-mode="list"] .lo-list {
+      display: flex;
+      width: 100%;
+      flex: 1 1 auto;
+      border-right: 0;
+    }
+    .lo-layout[data-mode="list"] .lo-map { display: none; }
+  }
+  @media (max-width: 767px) {
+    .lo-search { flex-basis: 100%; }
+    .lo-count { margin-left: 0; flex-basis: 100%; }
+    .lo-layout { height: 64vh; min-height: 380px; }
+  }
+</style>
+
+<script>
+(function () {
+  /* ====================== CONFIG — EDIT THESE TWO ====================== */
+  var CONFIG = {
+    token: "pk.eyJ1Ijoibm91cmlzaHRoZWFtZXJpY2FuZHJlYW0iLCJhIjoiY21waDE1bjR1MGJ6ZDJxcHhpNXM1bzRnNSJ9.v3E8D08rZKItIhV5rAa0vQ", // public token; rotate in Mapbox + here if needed
+    style: "mapbox://styles/nourishtheamericandream/cmph18n53000g01s4c6hievei"
+  };
+  /* ==================================================================== */
+
+  function ready(fn) {
+    if (document.readyState !== "loading") fn();
+    else document.addEventListener("DOMContentLoaded", fn);
+  }
+
+  ready(function () {
+    var shell = document.querySelector(".lo-map-shell");
+    if (!shell) return;
+    if (typeof mapboxgl === "undefined") {
+      console.error("[LocalOrgs] Mapbox GL JS failed to load.");
+      return;
+    }
+
+    var mapEl       = shell.querySelector(".lo-map");
+    var listEl      = shell.querySelector(".lo-list-scroll");
+    var headEl      = shell.querySelector(".lo-list-head");
+    var countEl     = shell.querySelector(".lo-count");
+    var searchInput = shell.querySelector(".lo-search-input");
+    var dd          = shell.querySelector(".lo-dropdown");
+    var ddBtn       = shell.querySelector(".lo-dropdown-btn");
+    var ddLabel     = shell.querySelector(".lo-dropdown-label");
+    var ddPanel     = shell.querySelector(".lo-dropdown-panel");
+    var layoutEl   = shell.querySelector(".lo-layout");
+    var modeBtns   = shell.querySelectorAll(".lo-mode-btn");
+
+    /* ---------- map/list mode toggle (mobile only) ---------- */
+    function setMode(mode) {
+      if (!layoutEl) return;
+      if (layoutEl.getAttribute("data-mode") === mode) return;
+      layoutEl.setAttribute("data-mode", mode);
+      modeBtns.forEach(function (b) {
+        var active = b.getAttribute("data-mode") === mode;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      if (mode === "map") {
+        // Canvas was display:none; let layout settle, then resize so tiles re-render.
+        setTimeout(function () { try { map.resize(); } catch (e) {} }, 0);
+      }
+    }
+    modeBtns.forEach(function (b) {
+      b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
+    });
+
+    var rootCss = getComputedStyle(document.documentElement);
+    var RED   = (rootCss.getPropertyValue("--_colors---red")   || "").trim() || "#c8102e";
+    var WHITE = (rootCss.getPropertyValue("--_colors---color") || "").trim() || "#ffffff";
+
+    /* ---------- read the hidden Collection List(s) ----------
+       Webflow caps a single Collection List at 100 items. To cover up to ~200
+       Local orgs we render two Collection Lists (same Filter, opposite Sort).
+       The loop walks every .org-item across both and dedupes by (lat,lng,name). */
+    function txt(el) { return el ? (el.textContent || "").trim() : ""; }
+    var orgs = [];
+    var seen = Object.create(null);
+    document.querySelectorAll(".org-item").forEach(function (el) {
+      var lat = parseFloat(txt(el.querySelector(".org-lat")));
+      var lng = parseFloat(txt(el.querySelector(".org-lng")));
+      if (isNaN(lat) || isNaN(lng)) return; // skip items without coordinates
+      var name = txt(el.querySelector(".org-name"));
+      var key = lat.toFixed(6) + "," + lng.toFixed(6) + "|" + name.toLowerCase();
+      if (seen[key]) return; // dedupe across multiple Collection Lists
+      seen[key] = true;
+      var link = el.querySelector(".org-website");
+      var logoEl = el.querySelector(".org-logo");
+      var logo = "";
+      if (logoEl && !logoEl.classList.contains("w-dyn-bind-empty")) {
+        logo = logoEl.getAttribute("src") || "";
+        if (logo.indexOf("/placeholder.") !== -1) logo = ""; // Webflow's empty-field placeholder
+      }
+      var address = txt(el.querySelector(".org-address"));
+      var zipMatch = address.match(/\b(\d{5})(?:-\d{4})?\b/); // first 5-digit ZIP in the address
+      orgs.push({
+        id: orgs.length, // stable index so feature.properties.id maps to orgs[]
+        name: name,
+        state: txt(el.querySelector(".org-state")),
+        address: address,
+        zip: zipMatch ? zipMatch[1] : "",
+        website: link ? (link.getAttribute("href") || "") : "",
+        logo: logo,
+        lat: lat, lng: lng
+      });
+    });
+
+    /* ---------- state checkboxes (derived from data) ---------- */
+    var selected = new Set();
+    var states = Array.from(new Set(orgs.map(function (o) { return o.state; }).filter(Boolean))).sort();
+    states.forEach(function (s) {
+      var lab = document.createElement("label");
+      lab.className = "lo-opt";
+      var cb = document.createElement("input");
+      cb.type = "checkbox"; cb.value = s;
+      cb.addEventListener("change", function () {
+        if (cb.checked) selected.add(s); else selected.delete(s);
+        if (selected.size === 0) ddLabel.textContent = "All states";
+        else if (selected.size === 1) ddLabel.textContent = Array.from(selected)[0];
+        else ddLabel.textContent = selected.size + " states";
+        apply();
+      });
+      var span = document.createElement("span");
+      span.textContent = s;
+      lab.appendChild(cb); lab.appendChild(span);
+      ddPanel.appendChild(lab);
+    });
+
+    ddBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var open = dd.classList.toggle("is-open");
+      ddBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", function (e) {
+      if (!dd.contains(e.target)) { dd.classList.remove("is-open"); ddBtn.setAttribute("aria-expanded", "false"); }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { dd.classList.remove("is-open"); ddBtn.setAttribute("aria-expanded", "false"); }
+    });
+
+    /* ---------- search (debounced) ---------- */
+    var search = "";
+    var debounce;
+    searchInput.addEventListener("input", function () {
+      clearTimeout(debounce);
+      debounce = setTimeout(function () {
+        search = searchInput.value.trim().toLowerCase();
+        apply();
+      }, 250);
+    });
+
+    /* ---------- helpers ---------- */
+    function filtered() {
+      return orgs.filter(function (o) {
+        var sOk = selected.size === 0 || selected.has(o.state);
+        var qOk = !search || o.name.toLowerCase().indexOf(search) !== -1 || (o.zip && o.zip.indexOf(search) === 0);
+        return sOk && qOk;
+      });
+    }
+    function toGeo(list) {
+      return { type: "FeatureCollection", features: list.map(function (o) {
+        return { type: "Feature", properties: { id: o.id }, geometry: { type: "Point", coordinates: [o.lng, o.lat] } };
+      }) };
+    }
+    function boundsOf(list) {
+      var b = new mapboxgl.LngLatBounds();
+      list.forEach(function (o) { b.extend([o.lng, o.lat]); });
+      return b;
+    }
+    function esc(s) { return (s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+    function attr(s) { return (s || "").replace(/"/g, "%22"); }
+
+    /* ---------- map ---------- */
+    mapboxgl.accessToken = CONFIG.token;
+    var map = new mapboxgl.Map({
+      container: mapEl,
+      style: CONFIG.style,
+      cooperativeGestures: true,
+      center: [-98.5, 39.8],
+      zoom: 3
+    });
+    map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
+
+    var started = false;
+    var popup = null;
+
+    map.on("load", function () {
+      map.resize();
+      var pinSvg =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="40" viewBox="0 0 28 40">' +
+        '<path d="M14 0C6.27 0 0 6.27 0 14c0 9.8 14 26 14 26s14-16.2 14-26C28 6.27 21.73 0 14 0z" fill="' + RED + '"/>' +
+        '<circle cx="14" cy="14" r="5" fill="' + WHITE + '"/></svg>';
+      var img = new Image(28, 40);
+      img.onload = function () { if (!map.hasImage("lo-pin")) map.addImage("lo-pin", img); buildLayers(); };
+      img.onerror = buildLayers;
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(pinSvg);
+    });
+
+    function buildLayers() {
+      map.addSource("orgs", { type: "geojson", data: toGeo(filtered()), cluster: true, clusterRadius: 46, clusterMaxZoom: 14 });
+
+      map.addLayer({
+        id: "lo-clusters", type: "circle", source: "orgs", filter: ["has", "point_count"],
+        paint: {
+          "circle-color": RED, "circle-opacity": 0.92,
+          "circle-radius": ["step", ["get", "point_count"], 18, 10, 24, 30, 32],
+          "circle-stroke-width": 3, "circle-stroke-color": WHITE
+        }
+      });
+      map.addLayer({
+        id: "lo-cluster-count", type: "symbol", source: "orgs", filter: ["has", "point_count"],
+        layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["DIN Offc Pro Medium", "Arial Unicode MS Bold"], "text-size": 14 },
+        paint: { "text-color": WHITE }
+      });
+      map.addLayer({
+        id: "lo-points", type: "symbol", source: "orgs", filter: ["!", ["has", "point_count"]],
+        layout: { "icon-image": "lo-pin", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-size": 1 }
+      });
+
+      map.on("click", "lo-clusters", function (e) {
+        var f = map.queryRenderedFeatures(e.point, { layers: ["lo-clusters"] });
+        var cid = f[0].properties.cluster_id;
+        map.getSource("orgs").getClusterExpansionZoom(cid, function (err, z) {
+          if (err) return;
+          map.easeTo({ center: f[0].geometry.coordinates, zoom: z });
+        });
+      });
+      map.on("click", "lo-points", function (e) {
+        var o = orgs[e.features[0].properties.id];
+        if (o) openPopup(o);
+      });
+      ["lo-clusters", "lo-points"].forEach(function (l) {
+        map.on("mouseenter", l, function () { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", l, function () { map.getCanvas().style.cursor = ""; });
+      });
+      map.on("moveend", renderList);
+
+      started = true;
+      fitTo(filtered());
+      apply();
+    }
+
+    function openPopup(o) {
+      if (popup) popup.remove();
+      var html = '<div class="lo-pop">' +
+        (o.logo ? '<img class="lo-pop-logo" src="' + attr(o.logo) + '" alt="">' : "") +
+        '<div class="lo-pop-name">' + esc(o.name) + "</div>" +
+        (o.address ? '<div class="lo-pop-addr">' + esc(o.address) + "</div>" : "") +
+        (o.website ? '<a class="lo-pop-btn" href="' + attr(o.website) + '" target="_blank" rel="noopener">Visit site</a>' : "") +
+        "</div>";
+      popup = new mapboxgl.Popup({ offset: 30, closeButton: true }).setLngLat([o.lng, o.lat]).setHTML(html).addTo(map);
+    }
+
+    function fitTo(list) {
+      if (!list.length) return;
+      if (list.length === 1) map.easeTo({ center: [list[0].lng, list[0].lat], zoom: 11, duration: 600 });
+      else map.fitBounds(boundsOf(list), { padding: 80, maxZoom: 12, duration: 600 });
+    }
+
+    function apply() {
+      var f = filtered();
+      countEl.textContent = f.length === 0 ? "No matches" : ("Showing " + f.length + " organization" + (f.length === 1 ? "" : "s"));
+      if (!started) return;
+      map.getSource("orgs").setData(toGeo(f));
+      fitTo(f);
+      renderList();
+    }
+
+    function renderList() {
+      if (!started) return;
+      // "In view" = the pin is visible on the canvas, with a margin — so a pin whose
+      // icon pokes in from an edge (anchor just outside getBounds) still counts, matching
+      // what the user actually sees. Strict getBounds().contains() dropped those.
+      var cw = mapEl.clientWidth, ch = mapEl.clientHeight, m = 56;
+      var vis = filtered().filter(function (o) {
+        var p = map.project([o.lng, o.lat]);
+        return p.x >= -m && p.x <= cw + m && p.y >= -m && p.y <= ch + m;
+      });
+      headEl.textContent = vis.length + " org" + (vis.length === 1 ? "" : "s") + " in view";
+      listEl.innerHTML = "";
+      if (!vis.length) {
+        var d = document.createElement("div");
+        d.className = "lo-empty";
+        d.textContent = "No organizations in this area. Zoom out or pan the map.";
+        listEl.appendChild(d);
+        return;
+      }
+      vis.forEach(function (o) {
+        var card = document.createElement("div");
+        card.className = "lo-card";
+        card.innerHTML =
+          (o.logo ? '<img class="lo-card-logo" src="' + attr(o.logo) + '" alt="">' : '') +
+          '<div class="lo-card-body">' +
+            '<div class="lo-card-name">' + esc(o.name) + "</div>" +
+            '<div class="lo-card-meta">' + esc(o.address) + "</div>" +
+            (o.website ? '<a class="lo-card-link" href="' + attr(o.website) + '" target="_blank" rel="noopener">Visit site</a>' : "") +
+          "</div>";
+        card.addEventListener("click", function (ev) {
+          if (ev.target.closest(".lo-card-link")) return;
+          // On mobile in List mode, switch back to Map first so the canvas re-renders.
+          if (window.innerWidth <= 991 && layoutEl.getAttribute("data-mode") === "list") {
+            setMode("map");
+          }
+          map.easeTo({ center: [o.lng, o.lat], zoom: Math.max(map.getZoom(), 12), duration: 600 });
+          openPopup(o);
+        });
+        listEl.appendChild(card);
+      });
+    }
+
+    if (!orgs.length) countEl.textContent = "No organizations found";
+  });
+})();
+</script>

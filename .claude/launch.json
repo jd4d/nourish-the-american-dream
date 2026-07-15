@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "thermo-preview",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8199", "--directory", "/tmp/thermo-preview"],
+      "port": 8199
+    }
+  ]
+}

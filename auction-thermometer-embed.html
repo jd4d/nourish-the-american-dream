@@ -1,0 +1,172 @@
+<!-- NTAD Results Thermometer (hardcoded year-one results, no RallyUp).
+     SCOPE: just the amount + goal line + bar. Eyebrow, captions, celebration
+     copy, and stats live as NATIVE Webflow elements around this embed.
+     Animates on scroll-into-view: counts $0 -> $12M, bar fills past the $5M
+     goal, confetti cannon fires from the bar's tip when it tops out.
+     When the bar tops out this also adds the class `ntad-goal-full` to <html>,
+     so native elements outside the embed can key reveals off it via custom CSS.
+     Edit the numbers in the CONFIG block at the top of the script.
+     Source of truth: /auction-thermometer-embed.html -->
+<div class="ntad-th">
+  <section class="thermo" aria-label="Campaign results">
+    <div class="th-inner">
+      <h2 class="th-amount"><span class="th-amt">$0</span></h2>
+      <p class="th-sub">raised of our <span class="th-goal">$5,000,000</span> goal</p>
+
+      <div class="th-track">
+        <div class="th-fill"></div>
+        <span class="th-tick" style="left:25%"></span>
+        <span class="th-tick" style="left:50%"></span>
+        <span class="th-tick" style="left:75%"></span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<style>
+  .ntad-th{
+    --red: var(--_colors---red, #F20C0C);
+    --red-bright: #ff3b2e;
+    color:#fff; padding:0; box-sizing:border-box;
+  }
+  .ntad-th *{ box-sizing:border-box; }
+
+  /* overflow stays visible so the confetti can arc above the bar and rain
+     down over the native elements placed below this embed */
+  .thermo{ position:relative; max-width:1100px; margin:0 auto; }
+
+  .th-amount{ margin:0; line-height:1; font-weight:700; letter-spacing:-.01em;
+    font-size:clamp(46px, 8vw, 88px); }
+  .th-sub{ margin:14px 0 0; font-size:18px; opacity:.72; }
+
+  .th-track{ position:relative; width:100%; height:14px; margin-top:30px; border-radius:999px;
+    background:rgba(255,255,255,.10); box-shadow:inset 0 0 0 1px rgba(255,255,255,.06); }
+  .th-fill{ position:absolute; left:0; top:0; bottom:0; width:0%; border-radius:999px;
+    background:var(--red);
+    box-shadow:0 0 calc(8px + var(--p,0) * 36px) rgba(242,12,12, calc(.25 + var(--p,0)*.55));
+    transition:background .4s ease; }
+  .thermo.is-full .th-fill{ background:linear-gradient(90deg,var(--red),var(--red-bright));
+    box-shadow:0 0 46px rgba(242,12,12,.85); }
+
+  .th-tick{ position:absolute; top:50%; transform:translateY(-50%); width:2px; height:18px;
+    background:rgba(255,255,255,.28); border-radius:2px;
+    transition:background .3s ease, box-shadow .3s ease; }
+  .th-tick.is-passed{ background:#fff; box-shadow:0 0 10px rgba(255,255,255,.85); }
+
+  /* confetti (JS physics — launched from the bar's right tip) */
+  .th-confetti{ position:absolute; left:0; top:0; width:9px; height:14px; z-index:3;
+    will-change:transform,opacity; pointer-events:none; opacity:0; }
+
+  @media screen and (max-width:767px){
+    .th-sub{ font-size:16px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .thermo *{ animation:none !important; transition:none !important; }
+  }
+</style>
+
+<script>
+(function(){
+  // ===== CONFIG — edit the results here =====
+  var RAISED = 12000000;   // $12M raised
+  var GOAL   = 5000000;    // $5M goal
+  var DUR    = 1800;       // count-up ms (confetti flight is independent of this)
+  // ==========================================
+
+  var root = document.querySelector('.ntad-th');
+  if(!root) return;
+  var s = root.querySelector('.thermo');
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var fmt = function(n){ return '$' + Math.round(n).toLocaleString('en-US'); };
+  var ease = function(t){ return 1 - Math.pow(1 - t, 3); };
+  var pctFinal = RAISED / GOAL;
+  var played = false;
+
+  var amtEl = s.querySelector('.th-amt'), goalEl = s.querySelector('.th-goal'),
+      fillEl = s.querySelector('.th-fill'), ticks = s.querySelectorAll('.th-tick');
+  goalEl.textContent = fmt(GOAL);
+
+  function setFrame(e){
+    var fillFrac = Math.min(1, pctFinal * e);        // bar caps at 100%
+    fillEl.style.width = (fillFrac * 100) + '%';
+    s.style.setProperty('--p', fillFrac.toFixed(3)); // glow grows with the bar
+    amtEl.textContent = fmt(RAISED * e);
+    ticks.forEach(function(t){
+      t.classList.toggle('is-passed', fillFrac >= parseFloat(t.style.left)/100);
+    });
+    // payoff fires the moment the bar tops out — not before
+    if(fillFrac >= 1 && !s.classList.contains('is-full')){
+      s.classList.add('is-full');
+      // hook for NATIVE elements outside this embed (reveal via custom CSS):
+      document.documentElement.classList.add('ntad-goal-full');
+      celebrate();
+    }
+  }
+
+  function play(){
+    if(played) return; played = true;
+    if(reduce){ setFrame(1); return; }
+    var t0 = null;
+    function frame(ts){
+      if(t0 === null) t0 = ts;
+      var t = Math.min((ts - t0)/DUR, 1);
+      setFrame(ease(t));
+      if(t < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Confetti cannon: fires from the bar's right tip the moment it tops out,
+  // arcs up over the section, and rains down past the embed onto the native
+  // content below it.
+  function celebrate(){
+    if(reduce) return;
+    var track = s.querySelector('.th-track');
+    var ox = track.offsetLeft + track.offsetWidth;      // launch at the fill's tip
+    var oy = track.offsetTop + track.offsetHeight/2;
+    var H  = s.offsetHeight + 380;                      // rain past the embed's bottom
+    var G  = 1500;                                      // gravity px/s^2
+    var colors = ['#F20C0C','#F20C0C','#ff3b2e','#ffffff'];
+    var parts = [];
+    for(var i=0;i<60;i++){
+      var el = document.createElement('span');
+      el.className = 'th-confetti';
+      el.style.background = colors[(Math.random()*colors.length)|0];
+      s.appendChild(el);
+      var a  = (100 + Math.random()*72) * Math.PI/180;  // up + back over the div
+      var sp = 650 + Math.random()*900;                 // fast enough to carry across
+      parts.push({ el:el, x:ox, y:oy,
+        vx: Math.cos(a)*sp, vy: -Math.sin(a)*sp,
+        r: Math.random()*360, vr: (Math.random()*2-1)*720,
+        t: -Math.random()*0.35 });                       // stagger = "spew"
+    }
+    var last = null;
+    function tick(ts){
+      if(last === null){ last = ts; requestAnimationFrame(tick); return; }
+      var dt = Math.min((ts - last)/1000, 0.05); last = ts;
+      var alive = [];
+      parts.forEach(function(p){
+        p.t += dt;
+        if(p.t < 0){ alive.push(p); return; }
+        p.vy += G*dt; p.x += p.vx*dt; p.y += p.vy*dt; p.r += p.vr*dt;
+        if(p.y > H){ p.el.remove(); return; }
+        p.el.style.opacity = 1;
+        p.el.style.transform = 'translate('+p.x.toFixed(1)+'px,'+p.y.toFixed(1)+'px) rotate('+p.r.toFixed(0)+'deg)';
+        alive.push(p);
+      });
+      parts = alive;
+      if(parts.length) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // fire once when the section scrolls into view
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(entries, obs){
+      entries.forEach(function(en){
+        if(en.isIntersecting){ obs.disconnect(); play(); }
+      });
+    }, { threshold: 0.35 }).observe(s);
+  } else { play(); }
+})();
+</script>
